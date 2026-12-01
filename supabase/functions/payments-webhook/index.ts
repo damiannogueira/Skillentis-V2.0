@@ -12,19 +12,8 @@ function getSupabase() {
   return _supabase;
 }
 
-// Map Paddle product external_id -> app role
-function productToRole(productId: string): 'pro' | 'pro_recruiter' | null {
-  if (productId === 'pro_plan') return 'pro';
-  if (productId === 'pro_recruiter_plan') return 'pro_recruiter';
-  return null;
-}
-
-async function syncRole(userId: string, role: 'pro' | 'pro_recruiter' | 'free') {
-  // Replace user's roles atomically
-  const sb = getSupabase();
-  await sb.from('user_roles').delete().eq('user_id', userId);
-  await sb.from('user_roles').insert({ user_id: userId, role });
-}
+// Entitlements are derived from the subscriptions table via
+// public.get_effective_role(), so the webhook only keeps that table current.
 
 async function handleSubscriptionCreated(data: any, env: PaddleEnv) {
   const { id, customerId, items, status, currentBillingPeriod, customData } = data;
@@ -55,42 +44,53 @@ async function handleSubscriptionCreated(data: any, env: PaddleEnv) {
     environment: env,
     updated_at: new Date().toISOString(),
   }, { onConflict: 'paddle_subscription_id' });
+  await sendSubEmail(userId, 'subscription-confirmed', `sub-confirmed-${id}`, { plan: planName(productId), trial: status === 'trialing' });
+}
 
-  // Grant role only on live, or on sandbox so previews work
-  const role = productToRole(productId);
-  if (role && (status === 'active' || status === 'trialing')) {
-    await syncRole(userId, role);
+async function sendSubEmail(userId: string | null | undefined, templateName: string, key: string, templateData: Record<string, unknown>) {
+  if (!userId) return;
+  try {
+    const { data: profile } = await getSupabase().from('profiles').select('email').eq('id', userId).maybeSingle();
+    if (!profile?.email) return;
+    await getSupabase().functions.invoke('send-transactional-email', {
+      body: { templateName, recipientEmail: profile.email, idempotencyKey: key, templateData },
+    });
+  } catch (e) {
+    console.warn('subscription email failed', templateName, e instanceof Error ? e.message : e);
   }
 }
 
+const planName = (productId?: string | null) => (productId || '').toLowerCase().includes('recruiter') ? 'Pro Recruiter' : 'Pro';
+
+async function userForSub(subId: string) {
+  const { data } = await getSupabase().from('subscriptions').select('user_id, product_id').eq('paddle_subscription_id', subId).maybeSingle();
+  return data;
+}
+
 async function handleSubscriptionUpdated(data: any, env: PaddleEnv) {
-  const { id, status, currentBillingPeriod, scheduledChange, items, customData } = data;
+  const { id, status, currentBillingPeriod, scheduledChange, items } = data;
+  const newPrice = items?.[0]?.price?.importMeta?.externalId;
+  const newProduct = items?.[0]?.product?.importMeta?.externalId;
   await getSupabase().from('subscriptions')
     .update({
       status,
       current_period_start: currentBillingPeriod?.startsAt,
       current_period_end: currentBillingPeriod?.endsAt,
       cancel_at_period_end: scheduledChange?.action === 'cancel',
+      ...(newPrice ? { price_id: newPrice } : {}),
+      ...(newProduct ? { product_id: newProduct } : {}),
       updated_at: new Date().toISOString(),
     })
     .eq('paddle_subscription_id', id)
     .eq('environment', env);
-
-  // Adjust role if plan changed
-  const userId = customData?.userId;
-  const productId = items?.[0]?.product?.importMeta?.externalId;
-  if (userId && productId) {
-    const role = productToRole(productId);
-    if (role && (status === 'active' || status === 'trialing')) {
-      await syncRole(userId, role);
-    } else if (status === 'canceled' || status === 'paused') {
-      // Keep role until period end — do nothing here
-    }
+  if (scheduledChange?.action === 'cancel') {
+    const sub = await userForSub(id);
+    await sendSubEmail(sub?.user_id, 'subscription-canceled', `sub-cancel-scheduled-${id}-${scheduledChange.effectiveAt ?? ''}`, { plan: planName(sub?.product_id), endDate: scheduledChange.effectiveAt ?? currentBillingPeriod?.endsAt });
   }
 }
 
 async function handleSubscriptionCanceled(data: any, env: PaddleEnv) {
-  const { id, currentBillingPeriod, customData } = data;
+  const { id, currentBillingPeriod } = data;
   await getSupabase().from('subscriptions')
     .update({
       status: 'canceled',
@@ -99,13 +99,8 @@ async function handleSubscriptionCanceled(data: any, env: PaddleEnv) {
     })
     .eq('paddle_subscription_id', id)
     .eq('environment', env);
-
-  // If period already ended, downgrade to free immediately
-  const userId = customData?.userId;
-  const periodEnd = currentBillingPeriod?.endsAt ? new Date(currentBillingPeriod.endsAt) : null;
-  if (userId && (!periodEnd || periodEnd <= new Date())) {
-    await syncRole(userId, 'free');
-  }
+  const sub = await userForSub(id);
+  await sendSubEmail(sub?.user_id, 'subscription-canceled', `sub-canceled-${id}`, { plan: planName(sub?.product_id) });
 }
 
 async function handleWebhook(req: Request, env: PaddleEnv) {

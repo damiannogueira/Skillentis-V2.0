@@ -11,7 +11,8 @@
     "comingSoon": "Coming soon",
     "analyses": "analyses",
     "years": "years",
-    "repos": "repos"
+    "repos": "repos",
+    "cancel": "Cancel"
   },
   "errors": {
     "invalidUsername": "Invalid GitHub username. Only letters, numbers and hyphens (no dots, no spaces), max 39 chars."
@@ -36,7 +37,8 @@
     "signIn": "Sign in",
     "signOut": "Sign out",
     "install": "Install",
-    "language": "Language"
+    "language": "Language",
+    "bulk": "Bulk"
   },
   "hero": {
     "badge": "Developer Evolution Platform",
@@ -288,7 +290,10 @@
     "footerGuest": "Sign up free · 1 analysis/month"
   },
   "footer": {
-    "tagline": "Proof of technical growth."
+    "tagline": "Proof of technical growth.",
+    "terms": "Terms",
+    "refunds": "Refunds",
+    "privacy": "Privacy"
   },
   "auth": {
     "back": "Back",
@@ -316,6 +321,10 @@
     "freeIncludes2": "Basic evolution dashboard",
     "upgradeNote": "Upgrade to Pro for unlimited analyses, comparison and public profile",
     "verifyTitle": "Verify your email",
+    "confirmedTitle": "Email verified",
+    "confirmedDesc": "Your Skillentis account is activated. You can now sign in with your email and password.",
+    "confirmationErrorTitle": "We couldn't verify your email",
+    "confirmationErrorDesc": "The link may have expired or already been used. Try signing in; if your email is still unconfirmed, sign up again with the same email to receive another link.",
     "emailSentTitle": "Email sent",
     "verifyDesc": "We've sent a confirmation link to your inbox. Verify your email to activate your account.",
     "forgotDesc": "We sent you a link to reset your password.",
@@ -325,7 +334,14 @@
       "signupTitle": "Sign-up error",
       "weakPassword": "Weak password",
       "weakPasswordDesc": "Min 8 characters",
-      "passwordsMismatch": "Passwords don't match"
+      "passwordsMismatch": "Passwords don't match",
+      "pwned": "That password is too common and appears in known data leaks. Choose a more unique one, e.g. mixing words, numbers and symbols.",
+      "invalidCredentials": "Incorrect email or password.",
+      "notConfirmed": "You haven't confirmed your email yet. Check your inbox (and spam).",
+      "alreadyRegistered": "An account with that email already exists. Sign in or reset your password.",
+      "rateLimit": "Too many attempts. Wait a few minutes and try again.",
+      "invalidEmail": "That email is not valid.",
+      "generic": "Something went wrong. Please try again."
     }
   },
   "resetPassword": {
@@ -540,7 +556,9 @@
       "f3": "Private notes and saved candidates",
       "f4": "CSV reports export",
       "f5": "Early access to new features"
-    }
+    },
+    "comingSoon": "Coming soon",
+    "changePlan": "Change plan"
   },
   "subscription": {
     "title": "Subscription",
@@ -549,7 +567,22 @@
     "viewPlans": "View plans",
     "managePortal": "Manage subscription",
     "renewsOn": "Renews on {{date}}",
-    "endsOn": "Access until {{date}}"
+    "endsOn": "Access until {{date}}",
+    "checkoutSuccess": "Payment confirmed! Activating your plan…",
+    "trialUntil": "Free trial until {{date}}",
+    "pastDue": "We couldn't take your last payment. Update your payment method to keep access.",
+    "updatePayment": "Update payment method",
+    "changePlan": "Change plan",
+    "prorationNote": "The change applies immediately, pro-rated for the remaining period.",
+    "planChanged": "Plan updated successfully",
+    "planChangeError": "Could not change plan",
+    "cancelCta": "Cancel subscription",
+    "cancelConfirmTitle": "Cancel your subscription?",
+    "cancelConfirmDesc": "You keep access until {{date}}. You won't be charged again.",
+    "cancelConfirmDescNoDate": "You keep access until the end of the current period. You won't be charged again.",
+    "cancelConfirmCta": "Yes, cancel",
+    "cancelSuccess": "Subscription canceled. You keep access until the period ends.",
+    "cancelError": "Could not cancel the subscription"
   },
   "offline": {
     "message": "Offline — showing cached data"
@@ -607,6 +640,36 @@
       "description": "See how {{name}} evolves as a developer: Codexa Index, milestones and sustained growth.",
       "notFound": "Profile not found — Skillentis",
       "loading": "Loading profile — Skillentis"
+    },
+    "bulk": {
+      "title": "Bulk analysis — Skillentis"
+    }
+  },
+  "bulk": {
+    "nav": "Bulk analysis",
+    "badge": "Pro Recruiter",
+    "title": "Bulk analysis",
+    "subtitle": "Analyze up to 25 GitHub developers at once and compare them in one sortable table.",
+    "inputLabel": "GitHub usernames (up to {{max}}, one per line or comma separated)",
+    "detected": "{{count}} valid usernames detected",
+    "invalid": "Ignored: {{list}}",
+    "start": "Start analysis",
+    "running": "Analyzing {{done}}/{{total}}...",
+    "exportCsv": "Export CSV",
+    "empty": "Paste a list of GitHub usernames and start the analysis.",
+    "failed": "Failed",
+    "pending": "Pending",
+    "recruiterOnly": "Bulk analysis is Pro Recruiter only",
+    "recruiterDesc": "Upgrade to Pro Recruiter to analyze whole candidate lists at once and export the results.",
+    "feature": "Bulk analysis",
+    "table": {
+      "developer": "Developer",
+      "codexa": "Codexa",
+      "years": "Years",
+      "repos": "Repos",
+      "followers": "Followers",
+      "languages": "Languages",
+      "status": "Status"
     }
   }
 }

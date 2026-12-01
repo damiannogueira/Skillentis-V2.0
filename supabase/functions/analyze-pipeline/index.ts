@@ -294,7 +294,26 @@ function computePractices(repos: any[]) {
 
 // ─── Pipeline ──────────────────────────────────────────────────
 
-async function runPipeline(jobId: string, username: string, supabase: any) {
+async function sendReadyEmail(supabase: any, userId: string, jobId: string, username: string, codexa: number, lang: string) {
+  try {
+    const { data: profile } = await supabase.from("profiles").select("email").eq("id", userId).maybeSingle();
+    if (!profile?.email) return;
+    await supabase.functions.invoke("send-transactional-email", {
+      body: {
+        templateName: "analysis-ready",
+        recipientEmail: profile.email,
+        idempotencyKey: `analysis-ready-${jobId}`,
+        templateData: { username, codexa, lang },
+      },
+    });
+  } catch (e) {
+    console.warn("analysis-ready email failed:", e instanceof Error ? e.message : e);
+  }
+}
+
+type NotifyOpts = { userId: string; lang: string } | null;
+
+async function runPipeline(jobId: string, username: string, supabase: any, notify: NotifyOpts = null) {
   const updateJob = async (fields: Record<string, any>) => {
     await supabase.from("analysis_jobs").update(fields).eq("id", jobId);
   };
@@ -456,6 +475,8 @@ async function runPipeline(jobId: string, username: string, supabase: any) {
       completed_at: new Date().toISOString(),
     });
 
+    if (notify) await sendReadyEmail(supabase, notify.userId, jobId, username, codexaIndex, notify.lang);
+
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : "Unknown error";
     await updateJob({ status: "error", error_message: msg, progress: 0 });
@@ -489,6 +510,7 @@ Deno.serve(async (req) => {
     }
 
     const isDemo = DEMO_USERNAMES.has(username.trim().toLowerCase());
+    const lang: string = body?.lang === "en" ? "en" : "es";
 
     // Auth: required for all non-demo requests
     let userId: string | null = null;
@@ -513,14 +535,16 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Server-side quota enforcement for free users (skip demo profiles)
+    // Server-side quota enforcement for free users (skip demo profiles).
+    // Entitlement comes from the subscription-derived effective role.
     if (userId && !isDemo) {
-      const { data: roles } = await supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", userId);
-      const isPro = (roles || []).some(
-        (r: any) => r.role === "pro" || r.role === "pro_recruiter"
+      const env = body?.environment === "sandbox" ? "sandbox" : "live";
+      const [{ data: liveRole }, { data: envRole }] = await Promise.all([
+        supabase.rpc("get_effective_role", { _user_id: userId, _env: "live" }),
+        supabase.rpc("get_effective_role", { _user_id: userId, _env: env }),
+      ]);
+      const isPro = [liveRole, envRole].some(
+        (r: any) => r === "pro" || r === "pro_recruiter"
       );
       if (!isPro) {
         const { count } = await supabase
@@ -535,7 +559,17 @@ Deno.serve(async (req) => {
           );
         }
       }
+      // Record usage server-side (idempotent via unique index on user+username+month)
+      const { error: usageError } = await supabase
+        .from("analysis_usage")
+        .insert({ user_id: userId, username_analyzed: username });
+      if (usageError && !`${usageError.message}`.includes("duplicate")) {
+        console.warn("analysis_usage insert failed:", usageError.message);
+      }
     }
+
+
+    const notify: NotifyOpts = userId && !isDemo && body?.notify !== false ? { userId, lang } : null;
 
     if (jobId) {
       // Verify caller owns this job (or it's a demo job with no owner)
@@ -558,7 +592,7 @@ Deno.serve(async (req) => {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      const pipelinePromise = runPipeline(jobId, username, supabase);
+      const pipelinePromise = runPipeline(jobId, username, supabase, notify);
       if (typeof EdgeRuntime !== "undefined" && EdgeRuntime.waitUntil) {
         EdgeRuntime.waitUntil(pipelinePromise);
       } else {
@@ -582,7 +616,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const pipelinePromise = runPipeline(job.id, username, supabase);
+    const pipelinePromise = runPipeline(job.id, username, supabase, notify);
     if (typeof EdgeRuntime !== "undefined" && EdgeRuntime.waitUntil) {
       EdgeRuntime.waitUntil(pipelinePromise);
     } else {

@@ -33,6 +33,9 @@ Deno.serve(async (req) => {
     }
     const userId = claims.claims.sub;
 
+    const body = await req.json().catch(() => ({}));
+    const environment = body?.environment === 'live' ? 'live' : 'sandbox';
+
     // Use service role to read subscription
     const admin = createClient(
       Deno.env.get('SUPABASE_URL')!,
@@ -42,6 +45,7 @@ Deno.serve(async (req) => {
       .from('subscriptions')
       .select('paddle_customer_id, paddle_subscription_id, environment')
       .eq('user_id', userId)
+      .eq('environment', environment)
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle();

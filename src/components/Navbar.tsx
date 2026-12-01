@@ -3,6 +3,7 @@ import { usePWAInstall } from "@/hooks/use-pwa-install";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import {
@@ -99,27 +100,32 @@ const Navbar = () => {
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 border-b border-border/50 bg-background/80 backdrop-blur-xl">
       <div className="container max-w-6xl mx-auto px-6 h-14 flex items-center justify-between">
-        <a href="/" className="font-display text-lg font-bold tracking-tight">
+        <Link to="/" className="font-display text-lg font-bold tracking-tight">
           <span className="text-foreground">Skill</span>
           <span className="text-primary">entis</span>
-        </a>
+        </Link>
 
         <div className="flex items-center gap-3">
           <a href="#features" className="text-sm text-muted-foreground hover:text-foreground transition-colors hidden sm:block">
             {t("nav.features")}
           </a>
-          <a href="/compare" className="text-sm text-muted-foreground hover:text-foreground transition-colors hidden sm:block">
+          <Link to="/compare" className="text-sm text-muted-foreground hover:text-foreground transition-colors hidden sm:block">
             {t("nav.compare")}
-          </a>
-          <a href="/leaderboard" className="text-sm text-muted-foreground hover:text-foreground transition-colors hidden sm:block">
+          </Link>
+          {role === "pro_recruiter" && (
+            <Link to="/bulk" className="text-sm text-muted-foreground hover:text-foreground transition-colors hidden sm:block">
+              {t("nav.bulk")}
+            </Link>
+          )}
+          <Link to="/leaderboard" className="text-sm text-muted-foreground hover:text-foreground transition-colors hidden sm:block">
             {t("nav.ranking")}
-          </a>
-          <a href="/dashboard/torvalds" className="text-sm text-muted-foreground hover:text-foreground transition-colors hidden sm:block">
+          </Link>
+          <Link to="/dashboard/torvalds" className="text-sm text-muted-foreground hover:text-foreground transition-colors hidden sm:block">
             {t("nav.demo")}
-          </a>
-          <a href="/pricing" className="text-sm text-muted-foreground hover:text-foreground transition-colors hidden sm:block">
+          </Link>
+          <Link to="/pricing" className="text-sm text-muted-foreground hover:text-foreground transition-colors hidden sm:block">
             {t("nav.pricing")}
-          </a>
+          </Link>
           <LangSwitcher />
           <InstallButton />
 
@@ -135,13 +141,13 @@ const Navbar = () => {
                 {user.email}
               </span>
               <NotificationsBell />
-              <a
-                href="/settings"
+              <Link
+                to="/settings"
                 className="text-muted-foreground hover:text-foreground transition-colors"
                 title={t("nav.settings")}
               >
                 <SettingsIcon className="h-4 w-4" />
-              </a>
+              </Link>
               <Button
                 size="sm"
                 variant="ghost"
@@ -153,13 +159,13 @@ const Navbar = () => {
               </Button>
             </div>
           ) : (
-            <a
-              href="/auth"
+            <Link
+              to="/auth"
               className="h-9 px-4 rounded-lg bg-primary text-primary-foreground font-display text-sm font-semibold flex items-center gap-2 hover:opacity-90 transition-opacity"
             >
               <LogIn className="w-4 h-4" />
               {t("nav.signIn")}
-            </a>
+            </Link>
           )}
         </div>
       </div>

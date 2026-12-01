@@ -28,7 +28,8 @@ const Pricing = () => {
 
   const handleSubscribe = async (priceId: string) => {
     if (!user) return navigate("/auth?redirect=/pricing");
-    if (isActive) return navigate("/settings");
+    // Existing subscribers change plan from Settings (pro-rated via Paddle API)
+    if (isActive) return navigate("/settings#subscription");
     await openCheckout({
       priceId,
       customerEmail: user.email ?? undefined,
@@ -74,7 +75,7 @@ const Pricing = () => {
       highlight: true,
       ctaLabel:
         currentTier === "pro" ? t("pricing.currentPlan") :
-        currentTier === "pro_recruiter" ? t("pricing.manage") :
+        currentTier === "pro_recruiter" ? t("pricing.changePlan") :
         t("pricing.startTrial"),
       ctaDisabled: currentTier === "pro" || loading,
       onClick: () => handleSubscribe(interval === "month" ? "pro_monthly" : "pro_yearly"),
@@ -88,15 +89,16 @@ const Pricing = () => {
       features: [
         t("pricing.recruiter.f1"),
         t("pricing.recruiter.f2"),
-        t("pricing.recruiter.f3"),
-        t("pricing.recruiter.f4"),
-        t("pricing.recruiter.f5"),
+        `${t("pricing.recruiter.f3")} · ${t("pricing.comingSoon")}`,
+        `${t("pricing.recruiter.f4")} · ${t("pricing.comingSoon")}`,
+        `${t("pricing.recruiter.f5")} · ${t("pricing.comingSoon")}`,
       ],
       icon: Briefcase,
       iconColor: "text-accent",
       border: "border-accent/40",
       ctaLabel:
         currentTier === "pro_recruiter" ? t("pricing.currentPlan") :
+        currentTier === "pro" ? t("pricing.changePlan") :
         t("pricing.startTrial"),
       ctaDisabled: currentTier === "pro_recruiter" || loading,
       onClick: () => handleSubscribe(interval === "month" ? "recruiter_monthly" : "recruiter_yearly"),
@@ -210,7 +212,7 @@ const Pricing = () => {
                   >
                     {plan.ctaLabel}
                   </Button>
-                  {plan.tier !== "free" && interval === "month" && currentTier === "free" && (
+                  {plan.tier !== "free" && currentTier === "free" && (
                     <p className="text-xs text-center text-muted-foreground mt-2">
                       {t("pricing.trialNote")}
                     </p>

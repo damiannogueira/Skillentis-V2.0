@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Helmet } from "react-helmet-async";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Github, Save, Check, Eye, ExternalLink, Copy, Lock } from "lucide-react";
 import { motion } from "framer-motion";
 import { useTranslation } from "react-i18next";
@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import BadgesGrid from "@/components/BadgesGrid";
 import { useBadges } from "@/hooks/use-badges";
 import { SubscriptionSection } from "@/components/SubscriptionSection";
+import { useSubscription } from "@/hooks/use-subscription";
 
 const Settings = () => {
   const { user, githubUsername, publicProfile, loading, refreshProfile } = useAuth();
@@ -25,6 +26,33 @@ const Settings = () => {
   const [saving, setSaving] = useState(false);
   const [privacySaving, setPrivacySaving] = useState(false);
   const { badges, refresh: refreshBadges } = useBadges(user?.id);
+  const { refresh: refreshSubscription } = useSubscription();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // After returning from Paddle checkout, poll until the webhook has created
+  // the subscription row so the plan updates without a manual reload.
+  useEffect(() => {
+    if (searchParams.get("checkout") !== "success" || !user) return;
+    let cancelled = false;
+    toast.success(t("subscription.checkoutSuccess"));
+    const poll = async (attempt = 0) => {
+      if (cancelled || attempt > 10) return;
+      await refreshSubscription();
+      await refreshProfile();
+      const { data } = await supabase
+        .from("subscriptions")
+        .select("id")
+        .eq("user_id", user.id)
+        .limit(1)
+        .maybeSingle();
+      if (!data && !cancelled) setTimeout(() => poll(attempt + 1), 1500);
+    };
+    poll();
+    searchParams.delete("checkout");
+    setSearchParams(searchParams, { replace: true });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
   useEffect(() => {
     if (!loading && !user) navigate("/auth");

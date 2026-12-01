@@ -20,6 +20,7 @@ export function useMyAnalyses(userId: string | undefined, limit = 10) {
       .from("analysis_usage")
       .select("username_analyzed, analyzed_at")
       .eq("user_id", userId)
+      .eq("hidden", false)
       .order("analyzed_at", { ascending: false })
       .limit(limit)
       .then(({ data }) => {
@@ -40,9 +41,10 @@ export function useMyAnalyses(userId: string | undefined, limit = 10) {
   const remove = useCallback(
     async (username: string) => {
       if (!userId) return { error: new Error("not-authenticated") };
+      // Soft-delete: hiding the entry keeps the monthly quota intact (no free-tier reset abuse).
       const { error } = await supabase
         .from("analysis_usage")
-        .delete()
+        .update({ hidden: true })
         .eq("user_id", userId)
         .ilike("username_analyzed", username);
       if (!error) {
@@ -52,6 +54,7 @@ export function useMyAnalyses(userId: string | undefined, limit = 10) {
     },
     [userId]
   );
+
 
   return { items, loading, remove };
 }

@@ -56,7 +56,7 @@ const StatsCounter = () => {
 
   useEffect(() => {
     const load = async () => {
-      const { data } = await supabase.from("analysis_jobs").select("username, completed_at").eq("status", "complete");
+      const { data } = await supabase.rpc("get_completed_analyses");
       if (!data) return;
       const developers = new Set(data.map((r) => r.username)).size;
       const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;

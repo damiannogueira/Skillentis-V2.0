@@ -9,7 +9,7 @@ const Footer = () => {
           <span className="text-foreground">Skill</span>
           <span className="text-primary">entis</span>
         </div>
-        <nav className="flex items-center gap-5 text-xs text-muted-foreground">
+        <nav className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
           <a href="/pricing" className="hover:text-foreground transition-colors">
             {t("nav.pricing")}
           </a>
@@ -18,6 +18,15 @@ const Footer = () => {
           </a>
           <a href="/compare" className="hover:text-foreground transition-colors">
             {t("nav.compare")}
+          </a>
+          <a href="/terms" className="hover:text-foreground transition-colors">
+            {t("footer.terms", "Términos")}
+          </a>
+          <a href="/refunds" className="hover:text-foreground transition-colors">
+            {t("footer.refunds", "Reembolsos")}
+          </a>
+          <a href="/privacy" className="hover:text-foreground transition-colors">
+            {t("footer.privacy", "Privacidad")}
           </a>
         </nav>
         <p className="text-xs text-muted-foreground">

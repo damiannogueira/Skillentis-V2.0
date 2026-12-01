@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { motion } from "framer-motion";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
+import { friendlyAuthError } from "@/lib/auth-errors";
+import { signupRedirect } from "@/lib/signup-redirect";
 import { Loader2, Mail, Lock, Eye, EyeOff, ArrowLeft, CheckCircle2 } from "lucide-react";
 
 type Mode = "login" | "signup" | "forgot";
@@ -21,16 +23,23 @@ const Auth = () => {
   const [loading, setLoading] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
   const { toast } = useToast();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+
+  const rawTarget =
+    (location.state as { from?: string } | null)?.from || searchParams.get("redirect") || "/";
+  // Only allow same-origin internal paths (no protocol-relative or backslash tricks)
+  const redirectTo = /^\/(?![/\\])/.test(rawTarget) ? rawTarget : "/";
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     setLoading(false);
-    if (error) toast({ title: t("auth.errors.loginTitle"), description: error.message, variant: "destructive" });
-    else navigate("/");
+    if (error) toast({ title: t("auth.errors.loginTitle"), description: friendlyAuthError(t, error.message), variant: "destructive" });
+    else navigate(redirectTo, { replace: true });
   };
 
   const handleSignup = async (e: React.FormEvent) => {
@@ -44,9 +53,9 @@ const Auth = () => {
       return;
     }
     setLoading(true);
-    const { error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } });
+    const { error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: signupRedirect(window.location.origin, redirectTo, i18n.language) } });
     setLoading(false);
-    if (error) toast({ title: t("auth.errors.signupTitle"), description: error.message, variant: "destructive" });
+    if (error) toast({ title: t("auth.errors.signupTitle"), description: friendlyAuthError(t, error.message), variant: "destructive" });
     else setEmailSent(true);
   };
 
@@ -55,7 +64,7 @@ const Auth = () => {
     setLoading(true);
     const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` });
     setLoading(false);
-    if (error) toast({ title: t("common.error"), description: error.message, variant: "destructive" });
+    if (error) toast({ title: t("common.error"), description: friendlyAuthError(t, error.message), variant: "destructive" });
     else setEmailSent(true);
   };
 

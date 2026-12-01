@@ -51,13 +51,9 @@ export function isDemoAnalysis(username: string | undefined | null): boolean {
   return DEMO_USERNAMES.has(username.trim().toLowerCase());
 }
 
-export async function recordAnalysisUsage(userId: string, username: string) {
-  // Skip demo profiles so viewing Linus Torvalds (or other demos) never burns a Free user's monthly slot.
-  if (isDemoAnalysis(username)) return;
-  // Idempotent: unique index (user_id, lower(username), month) prevents duplicates within the same month.
-  // The `month` column defaults to to_char(now(), 'YYYY-MM') server-side, so quota auto-resets monthly.
-  await supabase.from("analysis_usage").insert({
-    user_id: userId,
-    username_analyzed: username,
-  });
+// Usage is recorded server-side inside the analyze-pipeline edge function so it
+// cannot be skipped by calling the API directly. Kept as a no-op for compatibility.
+export async function recordAnalysisUsage(_userId: string, _username: string) {
+  return;
 }
+

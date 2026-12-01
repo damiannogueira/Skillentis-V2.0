@@ -11,7 +11,8 @@
     "comingSoon": "Próximamente",
     "analyses": "análisis",
     "years": "años",
-    "repos": "repos"
+    "repos": "repos",
+    "cancel": "Cancelar"
   },
   "errors": {
     "invalidUsername": "Usuario de GitHub inválido. Solo letras, números y guiones (sin puntos ni espacios), máx. 39 caracteres."
@@ -36,7 +37,8 @@
     "signIn": "Entrar",
     "signOut": "Salir",
     "install": "Instalar",
-    "language": "Idioma"
+    "language": "Idioma",
+    "bulk": "Masivo"
   },
   "hero": {
     "badge": "Plataforma de Evolución de Desarrolladores",
@@ -288,7 +290,10 @@
     "footerGuest": "Regístrate gratis · 1 análisis/mes"
   },
   "footer": {
-    "tagline": "Prueba de crecimiento técnico."
+    "tagline": "Prueba de crecimiento técnico.",
+    "terms": "Términos",
+    "refunds": "Reembolsos",
+    "privacy": "Privacidad"
   },
   "auth": {
     "back": "Volver",
@@ -316,6 +321,10 @@
     "freeIncludes2": "Dashboard de evolución básico",
     "upgradeNote": "Upgrade a Pro para análisis ilimitados, comparación y perfil público",
     "verifyTitle": "Verifica tu email",
+    "confirmedTitle": "Correo verificado",
+    "confirmedDesc": "Tu cuenta de Skillentis ya está activada. Ahora puedes iniciar sesión con tu email y contraseña.",
+    "confirmationErrorTitle": "No pudimos verificar tu correo",
+    "confirmationErrorDesc": "El enlace puede haber vencido o ya haberse usado. Intenta iniciar sesión; si tu correo sigue sin confirmar, regístrate de nuevo con el mismo email para recibir otro enlace.",
     "emailSentTitle": "Email enviado",
     "verifyDesc": "Hemos enviado un enlace de confirmación a tu correo. Verifica tu email para activar tu cuenta.",
     "forgotDesc": "Te enviamos un enlace para restablecer tu contraseña.",
@@ -325,7 +334,14 @@
       "signupTitle": "Error al registrarse",
       "weakPassword": "Contraseña débil",
       "weakPasswordDesc": "Mínimo 8 caracteres",
-      "passwordsMismatch": "Las contraseñas no coinciden"
+      "passwordsMismatch": "Las contraseñas no coinciden",
+      "pwned": "Esa contraseña es muy común y aparece en filtraciones conocidas. Elige una más única, por ejemplo combinando palabras, números y símbolos.",
+      "invalidCredentials": "Email o contraseña incorrectos.",
+      "notConfirmed": "Todavía no confirmaste tu email. Revisa tu bandeja de entrada (y spam).",
+      "alreadyRegistered": "Ya existe una cuenta con ese email. Inicia sesión o recupera tu contraseña.",
+      "rateLimit": "Demasiados intentos. Espera unos minutos y vuelve a probar.",
+      "invalidEmail": "El email no es válido.",
+      "generic": "Algo salió mal. Inténtalo de nuevo."
     }
   },
   "resetPassword": {
@@ -540,7 +556,9 @@
       "f3": "Notas privadas y candidatos guardados",
       "f4": "Exportar reportes en CSV",
       "f5": "Acceso anticipado a nuevas features"
-    }
+    },
+    "comingSoon": "Próximamente",
+    "changePlan": "Cambiar de plan"
   },
   "subscription": {
     "title": "Suscripción",
@@ -549,7 +567,22 @@
     "viewPlans": "Ver planes",
     "managePortal": "Gestionar suscripción",
     "renewsOn": "Se renueva el {{date}}",
-    "endsOn": "Acceso hasta el {{date}}"
+    "endsOn": "Acceso hasta el {{date}}",
+    "checkoutSuccess": "¡Pago confirmado! Activando tu plan…",
+    "trialUntil": "Prueba gratis hasta el {{date}}",
+    "pastDue": "No pudimos cobrar tu último pago. Actualiza tu método de pago para no perder el acceso.",
+    "updatePayment": "Actualizar método de pago",
+    "changePlan": "Cambiar de plan",
+    "prorationNote": "El cambio se aplica de inmediato con prorrateo del importe restante.",
+    "planChanged": "Plan actualizado correctamente",
+    "planChangeError": "No se pudo cambiar el plan",
+    "cancelCta": "Cancelar suscripción",
+    "cancelConfirmTitle": "¿Cancelar tu suscripción?",
+    "cancelConfirmDesc": "Conservarás el acceso hasta el {{date}}. No se te volverá a cobrar.",
+    "cancelConfirmDescNoDate": "Conservarás el acceso hasta el final del periodo actual. No se te volverá a cobrar.",
+    "cancelConfirmCta": "Sí, cancelar",
+    "cancelSuccess": "Suscripción cancelada. Mantienes el acceso hasta el final del periodo.",
+    "cancelError": "No se pudo cancelar la suscripción"
   },
   "offline": {
     "message": "Sin conexión, mostrando datos en caché"
@@ -607,6 +640,36 @@
       "description": "Mira la evolución de {{name}} como desarrollador: Codexa Index, hitos y crecimiento sostenido.",
       "notFound": "Perfil no encontrado — Skillentis",
       "loading": "Cargando perfil — Skillentis"
+    },
+    "bulk": {
+      "title": "Análisis masivo — Skillentis"
+    }
+  },
+  "bulk": {
+    "nav": "Análisis masivo",
+    "badge": "Pro Recruiter",
+    "title": "Análisis masivo",
+    "subtitle": "Analiza hasta 25 desarrolladores de GitHub a la vez y compáralos en una tabla ordenable.",
+    "inputLabel": "Usuarios de GitHub (hasta {{max}}, uno por línea o separados por comas)",
+    "detected": "{{count}} usuarios válidos detectados",
+    "invalid": "Ignorados: {{list}}",
+    "start": "Iniciar análisis",
+    "running": "Analizando {{done}}/{{total}}...",
+    "exportCsv": "Exportar CSV",
+    "empty": "Pega una lista de usuarios de GitHub e inicia el análisis.",
+    "failed": "Falló",
+    "pending": "Pendiente",
+    "recruiterOnly": "El análisis masivo es solo para Pro Recruiter",
+    "recruiterDesc": "Mejora a Pro Recruiter para analizar listas completas de candidatos de una vez y exportar los resultados.",
+    "feature": "Análisis masivo",
+    "table": {
+      "developer": "Desarrollador",
+      "codexa": "Codexa",
+      "years": "Años",
+      "repos": "Repos",
+      "followers": "Seguidores",
+      "languages": "Lenguajes",
+      "status": "Estado"
     }
   }
 }

@@ -41,7 +41,7 @@ export function useSubscription() {
     fetchIt();
     if (!user) return;
     const channel = supabase
-      .channel(`subs-${user.id}`)
+      .channel(`subs-${user.id}-${Math.random().toString(36).slice(2)}`)
       .on("postgres_changes", {
         event: "*",
         schema: "public",
@@ -60,5 +60,8 @@ export function useSubscription() {
       new Date(subscription.current_period_end) > new Date())
   );
 
-  return { subscription, loading, isActive, refresh: fetchIt };
+  const isTrialing = subscription?.status === "trialing";
+  const isPastDue = subscription?.status === "past_due";
+
+  return { subscription, loading, isActive, isTrialing, isPastDue, refresh: fetchIt };
 }

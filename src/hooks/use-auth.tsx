@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { User, Session } from "@supabase/supabase-js";
+import { getPaddleEnvironment } from "@/lib/paddle";
 
 type AppRole = "free" | "pro" | "pro_recruiter";
 
@@ -37,19 +38,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const fetchProfile = async (userId: string) => {
-    const [{ data: roleData }, { data: profileData }] = await Promise.all([
-      supabase.from("user_roles").select("role").eq("user_id", userId),
+    // Effective role is derived from the active subscription (single source of
+    // truth), so access expires automatically at the end of the paid period.
+    const [{ data: effectiveRole }, { data: profileData }] = await Promise.all([
+      supabase.rpc("get_effective_role", { _user_id: userId, _env: getPaddleEnvironment() }),
       supabase.from("profiles").select("github_username, public_profile").eq("id", userId).maybeSingle(),
     ]);
 
-    if (roleData && roleData.length > 0) {
-      const roles = roleData.map((r: any) => r.role as AppRole);
-      if (roles.includes("pro_recruiter")) setRole("pro_recruiter");
-      else if (roles.includes("pro")) setRole("pro");
-      else setRole("free");
-    } else {
-      setRole("free");
-    }
+    setRole(((effectiveRole as AppRole | null) ?? "free"));
 
     setGithubUsername((profileData as any)?.github_username ?? null);
     setPublicProfile((profileData as any)?.public_profile ?? true);
@@ -83,6 +79,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => subscription.unsubscribe();
   }, []);
+
+  // Refresh the effective role whenever the user's subscription changes
+  useEffect(() => {
+    if (!user?.id) return;
+    const channel = supabase
+      .channel(`role-subs-${user.id}`)
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "subscriptions",
+        filter: `user_id=eq.${user.id}`,
+      }, () => { fetchProfile(user.id); })
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
   const signOut = async () => {
     await supabase.auth.signOut();

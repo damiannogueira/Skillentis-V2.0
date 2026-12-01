@@ -46,7 +46,7 @@ const Leaderboard = () => {
   useEffect(() => {
     const fetchLeaderboard = async () => {
       setLoading(true);
-      let query = supabase.from("analysis_jobs").select("username, completed_at").eq("status", "complete");
+      let query = supabase.rpc("get_completed_analyses");
       if (period !== "all") {
         const since = new Date();
         if (period === "week") since.setDate(since.getDate() - 7);

@@ -27,7 +27,7 @@ const TopDevelopersWidget = () => {
 
   useEffect(() => {
     const load = async () => {
-      const { data } = await supabase.from("analysis_jobs").select("username").eq("status", "complete");
+      const { data } = await supabase.rpc("get_completed_analyses");
       if (!data) { setLoading(false); return; }
       const counts: Record<string, number> = {};
       data.forEach((r) => { counts[r.username] = (counts[r.username] || 0) + 1; });

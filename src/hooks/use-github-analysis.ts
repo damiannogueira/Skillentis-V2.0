@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import i18n from "@/i18n";
+import { getPaddleEnvironment } from "@/lib/paddle";
 import { fetchAllGitHubData } from "@/lib/github-api";
 import { analyzeGitHubData, type AnalysisResult } from "@/lib/analysis-engine";
 import { requestNotificationPermission, showNotification } from "@/lib/notifications";
@@ -82,7 +84,7 @@ export function useGitHubAnalysis(username: string | undefined) {
         // Try server pipeline first
         const { data, error: invokeError } = await supabase.functions.invoke(
           "analyze-pipeline",
-          { body: { username } }
+          { body: { username, environment: getPaddleEnvironment(), lang: i18n.language?.startsWith("en") ? "en" : "es" } }
         );
 
         if (invokeError || !data?.jobId) {
