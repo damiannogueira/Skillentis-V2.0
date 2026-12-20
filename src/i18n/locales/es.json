@@ -12,7 +12,8 @@
     "analyses": "análisis",
     "years": "años",
     "repos": "repos",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "retry": "Reintentar"
   },
   "errors": {
     "invalidUsername": "Usuario de GitHub inválido. Solo letras, números y guiones (sin puntos ni espacios), máx. 39 caracteres."
@@ -48,6 +49,7 @@
     "placeholder": "Introduce un usuario de GitHub",
     "ctaSignIn": "Entrar y Analizar",
     "ctaAnalyze": "Analizar",
+    "ctaDemo": "Prueba la demo sin registrarte",
     "usageWithLimit": "{{used}}/{{limit}} análisis usados este mes · Plan Free",
     "usageUnlimited": "Análisis ilimitados · Plan Pro",
     "usageGuest": "Regístrate gratis · 1 análisis/mes · Repos públicos"
@@ -400,6 +402,7 @@
     },
     "empty": "Aún no hay datos",
     "emptyHint": "Analiza un perfil para iniciar el ranking",
+    "loadError": "No pudimos cargar el ranking. Revisa tu conexión e inténtalo de nuevo.",
     "yourPosition": "Tu posición:",
     "withAnalyses": "con {{count}} análisis",
     "notInRanking": "Aún no apareces en el ranking. ¡Pide que te analicen!",
@@ -414,9 +417,12 @@
     "skillsRadar": "Radar de Habilidades",
     "topLanguages": "Top Lenguajes",
     "codexaDelta": "Δ Codexa",
+    "placeholder": "Usuario de GitHub",
+    "emptyHint": "Escribe dos usuarios de GitHub arriba y pulsa buscar para ver la comparación.",
     "proOnly": "Función Pro",
     "proDesc": "La comparación lado a lado está disponible en el plan Pro.",
     "viewPlans": "Ver planes",
+    "loadError": "No pudimos cargar la comparación.",
     "feature": "Comparación de desarrolladores",
     "metrics": {
       "consistency": "Consistencia",
@@ -441,6 +447,17 @@
     "errorRateLimitDesc": "GitHub está limitando las peticiones temporalmente. Inténtalo de nuevo en unos minutos.",
     "fixInSettings": "Corregir en Ajustes",
     "unknownError": "Error desconocido",
+    "errorConnection": "Error de conexión",
+    "errorConnectionDesc": "No pudimos conectar con GitHub. Revisa tu conexión e inténtalo de nuevo.",
+    "startingAnalysis": "Iniciando análisis...",
+    "fetchingGithub": "Obteniendo datos de GitHub...",
+    "computingSignals": "Calculando señales de evolución...",
+    "analysisComplete": "Análisis completado",
+    "loadedFromCache": "Cargado desde caché",
+    "shareTwitter": "Analicé mi evolución en GitHub con @Skillentis",
+    "shareWhatsapp": "Mira mi perfil de evolución en GitHub: {{url}}",
+    "cardTagline": "skillentisapp.com · Prueba de crecimiento, no solo habilidad",
+    "cardEvolution": "Evolución · {{years}} años",
     "copyLink": "Copiar enlace",
     "linkCopied": "¡Enlace copiado!",
     "linkCopiedDesc": "Comparte tu perfil de evolución donde quieras.",
@@ -576,6 +593,16 @@
     "prorationNote": "El cambio se aplica de inmediato con prorrateo del importe restante.",
     "planChanged": "Plan actualizado correctamente",
     "planChangeError": "No se pudo cambiar el plan",
+    "portalError": "No pudimos abrir el portal de facturación.",
+    "perMonth": "/mes",
+    "perYear": "/año",
+    "statusLabels": {
+      "active": "Activa",
+      "trialing": "Prueba gratis",
+      "past_due": "Pago pendiente",
+      "canceled": "Cancelada",
+      "paused": "Pausada"
+    },
     "cancelCta": "Cancelar suscripción",
     "cancelConfirmTitle": "¿Cancelar tu suscripción?",
     "cancelConfirmDesc": "Conservarás el acceso hasta el {{date}}. No se te volverá a cobrar.",
@@ -659,6 +686,7 @@
     "empty": "Pega una lista de usuarios de GitHub e inicia el análisis.",
     "failed": "Falló",
     "pending": "Pendiente",
+    "retry": "Reintentar",
     "recruiterOnly": "El análisis masivo es solo para Pro Recruiter",
     "recruiterDesc": "Mejora a Pro Recruiter para analizar listas completas de candidatos de una vez y exportar los resultados.",
     "feature": "Análisis masivo",
@@ -671,5 +699,8 @@
       "languages": "Lenguajes",
       "status": "Estado"
     }
+  },
+  "payments": {
+    "testMode": "Pagos en modo prueba: no se cobra dinero real. Usa la tarjeta de prueba 4242 4242 4242 4242."
   }
 }

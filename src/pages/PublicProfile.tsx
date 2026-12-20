@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import html2canvas from "html2canvas";
 import { getOGImageUrl } from "@/lib/og-utils";
-import { useGitHubAnalysis } from "@/hooks/use-github-analysis";
+import type { AnalysisResult } from "@/lib/analysis-engine";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "react-i18next";
 import { useUserBadges, useUserIdByGithub } from "@/hooks/use-badges";
@@ -18,11 +18,15 @@ import BadgesGrid from "@/components/BadgesGrid";
 import BackLink from "@/components/BackLink";
 import { supabase } from "@/integrations/supabase/client";
 
-type Visibility = { public_profile: boolean; owner_role: "free" | "pro" | "pro_recruiter" } | null;
+type Visibility = { public_profile: boolean; owner_role: "free" | "pro" | "pro_recruiter" | null } | null;
 
 const PublicProfile = () => {
   const { username } = useParams();
-  const { result, loading, error } = useGitHubAnalysis(username);
+  const [result, setResult] = useState<AnalysisResult | null>(null);
+  const [loading, setLoading] = useState(Boolean(username));
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
   const cardRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
   const { t, i18n } = useTranslation();
@@ -33,15 +37,31 @@ const PublicProfile = () => {
 
   useEffect(() => {
     if (!username) return;
+    let cancelled = false;
     setVisibilityLoading(true);
-    supabase
-      .rpc("get_profile_visibility", { _github_username: username })
-      .then(({ data }) => {
-        const row = Array.isArray(data) && data.length > 0 ? data[0] : null;
-        setVisibility(row ? { public_profile: row.public_profile, owner_role: row.owner_role } : null);
-        setVisibilityLoading(false);
-      });
-  }, [username]);
+    setLoading(true);
+    setError(null);
+    Promise.all([
+      supabase.rpc("get_profile_visibility", { _github_username: username }),
+      supabase.rpc("get_public_profile_analysis", { _github_username: username }),
+    ]).then(([visRes, analysisRes]) => {
+      if (cancelled) return;
+      const row = Array.isArray(visRes.data) && visRes.data.length > 0 ? visRes.data[0] : null;
+      setVisibility(row ? { public_profile: row.public_profile, owner_role: row.owner_role } : null);
+      setVisibilityLoading(false);
+      if (analysisRes.error) {
+        setError(analysisRes.error.message || "Failed to load profile");
+        setResult(null);
+      } else if (analysisRes.data) {
+        setResult(analysisRes.data as unknown as AnalysisResult);
+      } else {
+        setResult(null);
+        setError("User not found");
+      }
+      setLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [username, attempt]);
 
   const profileUrl = `${window.location.origin}/profile/${username}`;
 
@@ -211,6 +231,12 @@ const PublicProfile = () => {
   }
 
   if (error || !result) {
+    const errLower = (error || "").toLowerCase();
+    const isNotFound = errLower.includes("not found") || errLower.includes("no encontrado") || errLower.includes("404");
+    const isRateLimit = errLower.includes("rate limit") || errLower.includes("429");
+    const isConn = errLower.includes("sin conexión") || errLower.includes("offline") || errLower.includes("network") || errLower.includes("fetch") || errLower.includes("timed out");
+    const title = isNotFound ? t("dashboard.errorUserNotFound") : isRateLimit ? t("dashboard.errorRateLimit") : isConn ? t("dashboard.errorConnection") : t("publicProfile.notFound");
+    const desc = isNotFound ? t("dashboard.errorUserNotFoundDesc", { username }) : isRateLimit ? t("dashboard.errorRateLimitDesc") : isConn ? t("dashboard.errorConnectionDesc") : (error || t("publicProfile.notFoundDesc"));
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <Helmet htmlAttributes={{ lang: i18n.language?.startsWith("es") ? "es" : "en" }}>
@@ -218,11 +244,18 @@ const PublicProfile = () => {
         </Helmet>
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="text-center max-w-md px-6">
           <AlertCircle className="w-10 h-10 text-destructive mx-auto mb-4" />
-          <h2 className="font-display text-xl font-bold mb-2">{t("publicProfile.notFound")}</h2>
-          <p className="text-muted-foreground mb-6">{error || t("publicProfile.notFoundDesc")}</p>
-          <Link to="/" className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-primary text-primary-foreground font-display font-semibold text-sm">
-            {t("publicProfile.discover")}
-          </Link>
+          <h2 className="font-display text-xl font-bold mb-2">{title}</h2>
+          <p className="text-muted-foreground mb-6">{desc}</p>
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            {!isNotFound && (
+              <button onClick={retry} className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-lg bg-primary text-primary-foreground font-display font-semibold text-sm hover:opacity-90 transition-opacity">
+                {t("common.retry")}
+              </button>
+            )}
+            <Link to="/" className={`inline-flex items-center justify-center gap-2 h-10 px-5 rounded-lg font-display font-semibold text-sm ${isNotFound ? "bg-primary text-primary-foreground" : "border border-border text-foreground hover:bg-muted"}`}>
+              {t("publicProfile.discover")}
+            </Link>
+          </div>
         </motion.div>
       </div>
     );

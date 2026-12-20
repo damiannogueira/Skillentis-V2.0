@@ -12,7 +12,8 @@
     "analyses": "analyses",
     "years": "years",
     "repos": "repos",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "retry": "Retry"
   },
   "errors": {
     "invalidUsername": "Invalid GitHub username. Only letters, numbers and hyphens (no dots, no spaces), max 39 chars."
@@ -48,6 +49,7 @@
     "placeholder": "Enter GitHub username",
     "ctaSignIn": "Sign in & Analyze",
     "ctaAnalyze": "Analyze",
+    "ctaDemo": "Try the demo — no sign-up needed",
     "usageWithLimit": "{{used}}/{{limit}} analyses used this month · Free plan",
     "usageUnlimited": "Unlimited analyses · Pro plan",
     "usageGuest": "Sign up free · 1 analysis/month · Public repos"
@@ -400,6 +402,7 @@
     },
     "empty": "No data yet",
     "emptyHint": "Analyze a profile to start the ranking",
+    "loadError": "Could not load the leaderboard. Check your connection and try again.",
     "yourPosition": "Your position:",
     "withAnalyses": "with {{count}} analyses",
     "notInRanking": "You're not in the ranking yet. Get analyzed!",
@@ -414,9 +417,12 @@
     "skillsRadar": "Skills Radar",
     "topLanguages": "Top Languages",
     "codexaDelta": "Codexa Δ",
+    "placeholder": "GitHub username",
+    "emptyHint": "Enter two GitHub usernames above and click search to see the comparison.",
     "proOnly": "Pro Feature",
     "proDesc": "Side-by-side comparison is available on the Pro plan.",
     "viewPlans": "View plans",
+    "loadError": "We couldn't load the comparison.",
     "feature": "Developer comparison",
     "metrics": {
       "consistency": "Consistency",
@@ -441,6 +447,17 @@
     "errorRateLimitDesc": "GitHub is throttling requests temporarily. Please try again in a few minutes.",
     "fixInSettings": "Fix in Settings",
     "unknownError": "Unknown error",
+    "errorConnection": "Connection error",
+    "errorConnectionDesc": "We couldn't reach GitHub. Check your connection and try again.",
+    "startingAnalysis": "Starting analysis...",
+    "fetchingGithub": "Fetching GitHub data...",
+    "computingSignals": "Computing evolution signals...",
+    "analysisComplete": "Analysis complete",
+    "loadedFromCache": "Loaded from cache",
+    "shareTwitter": "I analyzed my GitHub evolution with @Skillentis",
+    "shareWhatsapp": "Check out my developer evolution profile: {{url}}",
+    "cardTagline": "skillentisapp.com · Proof of growth, not just skill",
+    "cardEvolution": "Evolution · {{years}} years",
     "copyLink": "Copy Link",
     "linkCopied": "Link copied!",
     "linkCopiedDesc": "Share your evolution profile anywhere.",
@@ -576,6 +593,16 @@
     "prorationNote": "The change applies immediately, pro-rated for the remaining period.",
     "planChanged": "Plan updated successfully",
     "planChangeError": "Could not change plan",
+    "portalError": "Could not open the billing portal.",
+    "perMonth": "/mo",
+    "perYear": "/yr",
+    "statusLabels": {
+      "active": "Active",
+      "trialing": "Free trial",
+      "past_due": "Past due",
+      "canceled": "Canceled",
+      "paused": "Paused"
+    },
     "cancelCta": "Cancel subscription",
     "cancelConfirmTitle": "Cancel your subscription?",
     "cancelConfirmDesc": "You keep access until {{date}}. You won't be charged again.",
@@ -659,6 +686,7 @@
     "empty": "Paste a list of GitHub usernames and start the analysis.",
     "failed": "Failed",
     "pending": "Pending",
+    "retry": "Retry",
     "recruiterOnly": "Bulk analysis is Pro Recruiter only",
     "recruiterDesc": "Upgrade to Pro Recruiter to analyze whole candidate lists at once and export the results.",
     "feature": "Bulk analysis",
@@ -671,5 +699,8 @@
       "languages": "Languages",
       "status": "Status"
     }
+  },
+  "payments": {
+    "testMode": "Payments are in test mode: no real money is charged. Use the test card 4242 4242 4242 4242."
   }
 }

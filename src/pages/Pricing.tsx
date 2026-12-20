@@ -90,7 +90,7 @@ const Pricing = () => {
         t("pricing.recruiter.f1"),
         t("pricing.recruiter.f2"),
         `${t("pricing.recruiter.f3")} · ${t("pricing.comingSoon")}`,
-        `${t("pricing.recruiter.f4")} · ${t("pricing.comingSoon")}`,
+        t("pricing.recruiter.f4"),
         `${t("pricing.recruiter.f5")} · ${t("pricing.comingSoon")}`,
       ],
       icon: Briefcase,
@@ -107,7 +107,7 @@ const Pricing = () => {
 
   return (
     <>
-      <Helmet>
+      <Helmet htmlAttributes={{ lang: t("seo.locale") === "es_ES" ? "es" : "en" }}>
         <title>{t("pricing.seoTitle")}</title>
         <meta name="description" content={t("pricing.seoDesc")} />
         <link rel="canonical" href="https://skillentisapp.com/pricing" />
@@ -116,6 +116,9 @@ const Pricing = () => {
         <meta property="og:url" content="https://skillentisapp.com/pricing" />
         <meta property="og:type" content="website" />
         <meta property="og:site_name" content="Skillentis" />
+        <meta property="og:locale" content={t("seo.locale")} />
+        <meta name="twitter:title" content={t("pricing.seoTitle")} />
+        <meta name="twitter:description" content={t("pricing.seoDesc")} />
         <script type="application/ld+json">{JSON.stringify({
           "@context": "https://schema.org",
           "@type": "SoftwareApplication",

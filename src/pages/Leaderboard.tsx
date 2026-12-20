@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Helmet } from "react-helmet-async";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Trophy, Medal, TrendingUp, BarChart3, ArrowLeft, Flame, Star, Sparkles } from "lucide-react";
+import { Trophy, Medal, TrendingUp, BarChart3, ArrowLeft, Flame, Star, Sparkles, AlertCircle, RefreshCw } from "lucide-react";
 import BadgeRow from "@/components/BadgeRow";
 import { useTranslation } from "react-i18next";
 import { supabase } from "@/integrations/supabase/client";
@@ -32,6 +32,8 @@ const Leaderboard = () => {
   const { t } = useTranslation();
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [period, setPeriod] = useState<Period>("all");
   const [userRank, setUserRank] = useState<{ rank: number; count: number } | null>(null);
 
@@ -46,27 +48,18 @@ const Leaderboard = () => {
   useEffect(() => {
     const fetchLeaderboard = async () => {
       setLoading(true);
-      let query = supabase.rpc("get_completed_analyses");
-      if (period !== "all") {
-        const since = new Date();
-        if (period === "week") since.setDate(since.getDate() - 7);
-        else since.setMonth(since.getMonth() - 1);
-        query = query.gte("completed_at", since.toISOString());
-      }
-      const { data, error } = await query;
-      if (error || !data) { setLoading(false); return; }
-      const counts: Record<string, number> = {};
-      data.forEach((row) => { counts[row.username] = (counts[row.username] || 0) + 1; });
-      const fullSorted = Object.entries(counts)
-        .map(([username, count]) => ({ username, count }))
-        .sort((a, b) => b.count - a.count);
-      if (myUsername) {
-        const idx = fullSorted.findIndex((e) => e.username.toLowerCase() === myUsername);
-        setUserRank(idx >= 0 ? { rank: idx + 1, count: fullSorted[idx].count } : null);
-      } else {
-        setUserRank(null);
-      }
-      const top = fullSorted.slice(0, 50);
+      setLoadError(false);
+      // The server returns only the aggregated top 50 and the caller's own position.
+      const [{ data, error }, { data: mine }] = await Promise.all([
+        supabase.rpc("get_leaderboard", { _period: period, _limit: 50 }),
+        myUsername
+          ? supabase.rpc("get_my_leaderboard_rank", { _period: period })
+          : Promise.resolve({ data: null }),
+      ]);
+      if (error || !data) { setLoadError(true); setLoading(false); return; }
+      const me = mine?.[0];
+      setUserRank(me ? { rank: Number(me.user_rank), count: Number(me.analysis_count) } : null);
+      const top = data.map((r) => ({ username: r.username, count: Number(r.analysis_count) }));
 
       // Fetch badges of users whose github_username matches a top entry
       const usernames = top.map((e) => e.username.toLowerCase());
@@ -100,7 +93,7 @@ const Leaderboard = () => {
       setLoading(false);
     };
     fetchLeaderboard();
-  }, [period, myUsername]);
+  }, [period, myUsername, attempt]);
 
   return (
     <>
@@ -169,6 +162,17 @@ const Leaderboard = () => {
           {loading ? (
             <div className="space-y-3">
               {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-16 w-full rounded-xl" />)}
+            </div>
+          ) : loadError ? (
+            <div className="text-center py-20 text-muted-foreground">
+              <AlertCircle className="w-10 h-10 mx-auto mb-3 text-destructive" />
+              <p className="font-display font-semibold text-foreground">{t("leaderboard.loadError")}</p>
+              <button
+                onClick={() => setAttempt((n) => n + 1)}
+                className="mt-4 inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-primary text-primary-foreground font-display text-sm font-semibold hover:opacity-90 transition-opacity"
+              >
+                <RefreshCw className="w-4 h-4" /> {t("common.retry")}
+              </button>
             </div>
           ) : entries.length === 0 ? (
             <div className="text-center py-20 text-muted-foreground">

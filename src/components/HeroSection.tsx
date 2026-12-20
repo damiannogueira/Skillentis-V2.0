@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ArrowRight, Github, Lock } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -99,6 +99,13 @@ const HeroSection = () => {
                 : t("hero.usageUnlimited")
               : t("hero.usageGuest")}
           </p>
+          <Link
+            to="/profile/torvalds"
+            className="inline-flex items-center gap-2 mt-5 text-sm font-medium text-primary underline-offset-4 hover:underline"
+          >
+            {t("hero.ctaDemo")}
+            <ArrowRight className="w-4 h-4" />
+          </Link>
         </motion.div>
       </div>
 

@@ -1,7 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { getPaddleEnvironment } from "@/lib/paddle";
-import { fetchAllGitHubData } from "@/lib/github-api";
-import { analyzeGitHubData, type AnalysisResult } from "@/lib/analysis-engine";
+import type { AnalysisResult } from "@/lib/analysis-engine";
 
 const POLL_MS = 1500;
 const TIMEOUT_MS = 90000;
@@ -10,29 +9,21 @@ function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-async function clientAnalysis(username: string): Promise<AnalysisResult> {
-  const dataset = await fetchAllGitHubData(username);
-  return analyzeGitHubData(dataset);
-}
-
 /**
- * Runs a single analysis through the server pipeline, falling back to the
- * client-side engine when the pipeline is unavailable, errored or slow.
+ * Runs a single bulk analysis strictly through the server pipeline so
+ * Pro Recruiter entitlements are always enforced server-side.
  */
 export async function runSingleAnalysis(username: string): Promise<AnalysisResult> {
-  let jobId: string | undefined;
-
-  try {
-    const { data, error } = await supabase.functions.invoke("analyze-pipeline", {
-      body: { username, environment: getPaddleEnvironment(), notify: false },
-    });
-    if (error) throw error;
-    jobId = data?.jobId;
-  } catch {
-    return clientAnalysis(username);
+  const { data, error } = await supabase.functions.invoke("analyze-pipeline", {
+    body: { username, environment: getPaddleEnvironment(), notify: false, bulk: true },
+  });
+  if (error) {
+    throw new Error(error.message || "Analysis request rejected");
   }
-
-  if (!jobId) return clientAnalysis(username);
+  const jobId: string | undefined = data?.jobId;
+  if (!jobId) {
+    throw new Error(data?.error || "Failed to start analysis job");
+  }
 
   const startedAt = Date.now();
   while (Date.now() - startedAt < TIMEOUT_MS) {
@@ -46,12 +37,12 @@ export async function runSingleAnalysis(username: string): Promise<AnalysisResul
       return job.result as unknown as AnalysisResult;
     }
     if (job?.status === "error") {
-      return clientAnalysis(username);
+      throw new Error(job.error_message || "Analysis failed");
     }
     await sleep(POLL_MS);
   }
 
-  return clientAnalysis(username);
+  throw new Error("Analysis timed out");
 }
 
 export interface BulkRow {
@@ -79,8 +70,12 @@ export function rowsToCsv(rows: BulkRow[]): string {
   ];
 
   const escape = (v: unknown) => {
-    const s = v === undefined || v === null ? "" : String(v);
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    if (v === undefined || v === null) return "";
+    let s = String(v);
+    if (typeof v !== "number" && /^[\t\r ]*[=+\-@\t\r]/.test(s)) {
+      s = `'${s}`;
+    }
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
 
   const lines = rows.map((r) => {

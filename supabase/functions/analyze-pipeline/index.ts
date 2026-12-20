@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { sendLoggedTemplateEmail } from "../_shared/send-logged-email.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -298,13 +299,9 @@ async function sendReadyEmail(supabase: any, userId: string, jobId: string, user
   try {
     const { data: profile } = await supabase.from("profiles").select("email").eq("id", userId).maybeSingle();
     if (!profile?.email) return;
-    await supabase.functions.invoke("send-transactional-email", {
-      body: {
-        templateName: "analysis-ready",
-        recipientEmail: profile.email,
-        idempotencyKey: `analysis-ready-${jobId}`,
-        templateData: { username, codexa, lang },
-      },
+    await sendLoggedTemplateEmail(supabase, "analysis-ready", profile.email, {
+      templateData: { username, codexa, lang },
+      idempotencyKey: `analysis-ready-${jobId}`,
     });
   } catch (e) {
     console.warn("analysis-ready email failed:", e instanceof Error ? e.message : e);
@@ -487,6 +484,11 @@ async function runPipeline(jobId: string, username: string, supabase: any, notif
 
 const DEMO_USERNAMES = new Set(["torvalds"]);
 
+// GitHub's own username rules: 1-39 chars, letters, digits and single hyphens,
+// never starting or ending with a hyphen. Anything else never reaches the GitHub API.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const GITHUB_USERNAME_RE = /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i;
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -509,7 +511,24 @@ Deno.serve(async (req) => {
       });
     }
 
-    const isDemo = DEMO_USERNAMES.has(username.trim().toLowerCase());
+    const cleanUsername = username.trim();
+    if (!GITHUB_USERNAME_RE.test(cleanUsername)) {
+      return new Response(JSON.stringify({ error: "Invalid username" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    if (jobId !== undefined && (typeof jobId !== "string" || !UUID_RE.test(jobId))) {
+      return new Response(JSON.stringify({ error: "Invalid job" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const normalizedUsername = cleanUsername.toLowerCase();
+    const isDemo = DEMO_USERNAMES.has(normalizedUsername);
+    const isBulk = body?.bulk === true;
+    // Analyses started from the side-by-side comparison, a Pro feature.
+    const isCompare = body?.compare === true;
     const lang: string = body?.lang === "en" ? "en" : "es";
 
     // Auth: required for all non-demo requests
@@ -535,64 +554,146 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Server-side quota enforcement for free users (skip demo profiles).
-    // Entitlement comes from the subscription-derived effective role.
-    if (userId && !isDemo) {
-      const env = body?.environment === "sandbox" ? "sandbox" : "live";
-      const [{ data: liveRole }, { data: envRole }] = await Promise.all([
-        supabase.rpc("get_effective_role", { _user_id: userId, _env: "live" }),
-        supabase.rpc("get_effective_role", { _user_id: userId, _env: env }),
-      ]);
-      const isPro = [liveRole, envRole].some(
-        (r: any) => r === "pro" || r === "pro_recruiter"
-      );
-      if (!isPro) {
-        const { count } = await supabase
-          .from("analysis_usage")
-          .select("id", { count: "exact", head: true })
-          .eq("user_id", userId)
-          .eq("month", new Date().toISOString().slice(0, 7));
-        if ((count || 0) >= 1) {
-          return new Response(
-            JSON.stringify({ error: "Monthly quota exceeded. Upgrade to Pro for unlimited analyses." }),
-            { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
-        }
-      }
-      // Record usage server-side (idempotent via unique index on user+username+month)
-      const { error: usageError } = await supabase
-        .from("analysis_usage")
-        .insert({ user_id: userId, username_analyzed: username });
-      if (usageError && !`${usageError.message}`.includes("duplicate")) {
-        console.warn("analysis_usage insert failed:", usageError.message);
-      }
+    if ((isBulk || isCompare) && !userId) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
-
-    const notify: NotifyOpts = userId && !isDemo && body?.notify !== false ? { userId, lang } : null;
-
+    // Validate jobId ownership and username binding BEFORE enforcing quota or recording usage
     if (jobId) {
-      // Verify caller owns this job (or it's a demo job with no owner)
       const { data: existing } = await supabase
         .from("analysis_jobs")
-        .select("user_id, username")
+        .select("user_id, username, status")
         .eq("id", jobId)
-        .single();
+        .maybeSingle();
       if (!existing) {
         return new Response(JSON.stringify({ error: "Job not found" }), {
           status: 404,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      const ownerOk = existing.user_id === userId;
-      const demoOk = existing.user_id === null && DEMO_USERNAMES.has((existing.username || "").toLowerCase());
+      const existingUsername = (existing.username || "").trim().toLowerCase();
+      const ownerOk =
+        userId !== null &&
+        existing.user_id === userId &&
+        existingUsername === normalizedUsername;
+      const demoOk =
+        isDemo &&
+        existing.user_id === null &&
+        DEMO_USERNAMES.has(existingUsername) &&
+        existingUsername === normalizedUsername;
       if (!ownerOk && !demoOk) {
         return new Response(JSON.stringify({ error: "Forbidden" }), {
           status: 403,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      const pipelinePromise = runPipeline(jobId, username, supabase, notify);
+      // Only a job that has never run may be started: a finished or running
+      // analysis (the shared demo included) can never be overwritten by a resubmission.
+      if (existing.status !== "queued") {
+        return new Response(JSON.stringify({ error: "Job already processed" }), {
+          status: 409,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    }
+
+    // Server-side plan & quota enforcement (skip demo profiles unless bulk mode).
+    // Entitlement comes from the subscription-derived effective role.
+    if (userId && (!isDemo || isBulk || isCompare)) {
+      const env = body?.environment === "sandbox" ? "sandbox" : "live";
+      const [{ data: liveRole }, { data: envRole }] = await Promise.all([
+        supabase.rpc("get_effective_role", { _user_id: userId, _env: "live" }),
+        supabase.rpc("get_effective_role", { _user_id: userId, _env: env }),
+      ]);
+      const roles = [liveRole, envRole];
+      const isRecruiter = roles.some((r: unknown) => r === "pro_recruiter");
+      const isPro = roles.some((r: unknown) => r === "pro" || r === "pro_recruiter");
+
+      if (isBulk && !isRecruiter) {
+        return new Response(
+          JSON.stringify({ error: "Pro Recruiter plan required for bulk analysis." }),
+          { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      if (isCompare && !isPro) {
+        return new Response(
+          JSON.stringify({ error: "Pro plan required for comparison." }),
+          { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      if (!isDemo) {
+        if (!isPro) {
+          // Reopening an existing result is not a new analysis and must not consume quota.
+          // Escape LIKE wildcards even though valid GitHub usernames cannot contain them.
+          const usernamePattern = cleanUsername.replace(/([\\%_])/g, "\\$1");
+          const { data: reusableJob, error: reuseError } = await supabase
+            .from("analysis_jobs")
+            .select("id, username")
+            .eq("user_id", userId)
+            .eq("status", "complete")
+            .ilike("username", usernamePattern)
+            .not("result", "is", null)
+            .order("completed_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+
+          if (reuseError) {
+            console.warn("reusable analysis lookup failed:", reuseError.message);
+          } else if (
+            reusableJob &&
+            (reusableJob.username || "").trim().toLowerCase() === normalizedUsername
+          ) {
+            return new Response(
+              JSON.stringify({ ok: true, jobId: reusableJob.id, reused: true }),
+              { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
+          }
+
+          const { count } = await supabase
+            .from("analysis_usage")
+            .select("id", { count: "exact", head: true })
+            .eq("user_id", userId)
+            .eq("month", new Date().toISOString().slice(0, 7));
+          if ((count || 0) >= 1) {
+            return new Response(
+              JSON.stringify({ error: "Monthly quota exceeded. Upgrade to Pro for unlimited analyses." }),
+              { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
+          }
+        }
+        // Record usage server-side (idempotent via unique index on user+username+month)
+        const { error: usageError } = await supabase
+          .from("analysis_usage")
+          .insert({ user_id: userId, username_analyzed: cleanUsername });
+        if (usageError && !`${usageError.message}`.includes("duplicate")) {
+          console.warn("analysis_usage insert failed:", usageError.message);
+        }
+      }
+    }
+
+    const notify: NotifyOpts = userId && !isDemo && body?.notify !== false ? { userId, lang } : null;
+
+    if (jobId) {
+      // Atomic claim: two simultaneous requests cannot both start the same job.
+      const { data: claimed } = await supabase
+        .from("analysis_jobs")
+        .update({ status: "running", progress: 5 })
+        .eq("id", jobId)
+        .eq("status", "queued")
+        .select("id")
+        .maybeSingle();
+      if (!claimed) {
+        return new Response(JSON.stringify({ error: "Job already processed" }), {
+          status: 409,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const pipelinePromise = runPipeline(jobId, cleanUsername, supabase, notify);
       if (typeof EdgeRuntime !== "undefined" && EdgeRuntime.waitUntil) {
         EdgeRuntime.waitUntil(pipelinePromise);
       } else {
@@ -605,7 +706,7 @@ Deno.serve(async (req) => {
 
     const { data: job, error: insertError } = await supabase
       .from("analysis_jobs")
-      .insert({ username, status: "queued", user_id: userId })
+      .insert({ username: cleanUsername, status: "queued", user_id: userId })
       .select("id")
       .single();
 
@@ -616,7 +717,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const pipelinePromise = runPipeline(job.id, username, supabase, notify);
+    const pipelinePromise = runPipeline(job.id, cleanUsername, supabase, notify);
     if (typeof EdgeRuntime !== "undefined" && EdgeRuntime.waitUntil) {
       EdgeRuntime.waitUntil(pipelinePromise);
     } else {

@@ -3,13 +3,14 @@ import { Helmet } from "react-helmet-async";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
-  ArrowLeft, Loader2, Lock, Users, Download, Play, ArrowUpDown, CheckCircle2, XCircle,
+  ArrowLeft, Loader2, Lock, Users, Download, Play, ArrowUpDown, CheckCircle2, XCircle, RefreshCw,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useAccessControl } from "@/hooks/use-access-control";
 import UpgradeModal from "@/components/UpgradeModal";
 import { cleanGithubUsername, isValidGithubUsername } from "@/lib/github-username";
 import { runSingleAnalysis, rowsToCsv, downloadCsv, type BulkRow } from "@/lib/bulk-analysis";
+import { friendlyAnalysisError } from "@/lib/analysis-errors";
 
 const MAX_USERS = 25;
 const CONCURRENCY = 2;
@@ -73,6 +74,16 @@ const BulkAnalysis = () => {
 
     await Promise.all(Array.from({ length: CONCURRENCY }, worker));
     setRunning(false);
+  };
+
+  const retryRow = async (username: string) => {
+    setRows((prev) => prev.map((r) => (r.username === username ? { ...r, status: "running", error: undefined } : r)));
+    try {
+      const result = await runSingleAnalysis(username);
+      setRows((prev) => prev.map((r) => (r.username === username ? { ...r, status: "done", result } : r)));
+    } catch (err) {
+      setRows((prev) => prev.map((r) => (r.username === username ? { ...r, status: "error", error: err instanceof Error ? err.message : "Error" } : r)));
+    }
   };
 
   const sorted = useMemo(() => {
@@ -258,9 +269,13 @@ const BulkAnalysis = () => {
                     <td className="px-4 py-3">
                       {r.status === "done" && <CheckCircle2 className="w-4 h-4 text-primary" />}
                       {r.status === "error" && (
-                        <span className="inline-flex items-center gap-1 text-xs text-destructive">
-                          <XCircle className="w-4 h-4" /> {t("bulk.failed")}
-                        </span>
+                        <div className="flex items-center gap-2 text-xs text-destructive" title={friendlyAnalysisError(t, r.error, r.username).description}>
+                          <XCircle className="w-4 h-4 shrink-0" />
+                          <span>{friendlyAnalysisError(t, r.error, r.username).title}</span>
+                          <button type="button" onClick={() => retryRow(r.username)} className="inline-flex items-center gap-1 underline text-foreground hover:text-primary shrink-0">
+                            <RefreshCw className="w-3 h-3" /> {t("bulk.retry")}
+                          </button>
+                        </div>
                       )}
                       {r.status === "running" && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}
                       {r.status === "pending" && <span className="text-xs text-muted-foreground">{t("bulk.pending")}</span>}

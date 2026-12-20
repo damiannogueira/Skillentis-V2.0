@@ -251,6 +251,7 @@ export type Database = {
           created_at: string
           email: string
           github_username: string | null
+          github_verified: boolean
           id: string
           public_profile: boolean
         }
@@ -259,6 +260,7 @@ export type Database = {
           created_at?: string
           email: string
           github_username?: string | null
+          github_verified?: boolean
           id: string
           public_profile?: boolean
         }
@@ -266,6 +268,7 @@ export type Database = {
           created_at?: string
           email?: string
           github_username?: string | null
+          github_verified?: boolean
           id?: string
           public_profile?: boolean
         }
@@ -404,17 +407,13 @@ export type Database = {
         Returns: boolean
       }
       check_and_award_badges: { Args: { _user_id: string }; Returns: undefined }
-      delete_email: {
-        Args: { message_id: number; queue_name: string }
-        Returns: boolean
-      }
-      email_queue_dispatch: {
+      get_analysis_stats: {
         Args: Record<PropertyKey, never>
-        Returns: undefined
-      }
-      enqueue_email: {
-        Args: { payload: Json; queue_name: string }
-        Returns: number
+        Returns: {
+          developers: number
+          this_week: number
+          total: number
+        }[]
       }
       get_completed_analyses: {
         Args: Record<PropertyKey, never>
@@ -427,9 +426,23 @@ export type Database = {
         Args: { _env?: string; _user_id: string }
         Returns: Database["public"]["Enums"]["app_role"]
       }
+      get_leaderboard: {
+        Args: { _limit?: number; _period?: string }
+        Returns: {
+          analysis_count: number
+          username: string
+        }[]
+      }
       get_monthly_analysis_count: {
         Args: { _user_id: string }
         Returns: number
+      }
+      get_my_leaderboard_rank: {
+        Args: { _period?: string }
+        Returns: {
+          analysis_count: number
+          user_rank: number
+        }[]
       }
       get_profile_visibility: {
         Args: { _github_username: string }
@@ -437,6 +450,10 @@ export type Database = {
           owner_role: Database["public"]["Enums"]["app_role"]
           public_profile: boolean
         }[]
+      }
+      get_public_profile_analysis: {
+        Args: { _github_username: string }
+        Returns: Json
       }
       has_active_subscription: {
         Args: { check_env?: string; user_uuid: string }
@@ -450,21 +467,11 @@ export type Database = {
         Returns: boolean
       }
       is_profile_public: { Args: { _user_id: string }; Returns: boolean }
-      move_to_dlq: {
-        Args: {
-          dlq_name: string
-          message_id: number
-          payload: Json
-          source_queue: string
-        }
-        Returns: number
-      }
-      read_email_batch: {
-        Args: { batch_size: number; queue_name: string; vt: number }
+      leaderboard_counts: {
+        Args: { _include_user: string; _period: string }
         Returns: {
-          message: Json
-          msg_id: number
-          read_ct: number
+          analysis_count: number
+          username: string
         }[]
       }
     }

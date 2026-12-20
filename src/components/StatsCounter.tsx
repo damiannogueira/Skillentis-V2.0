@@ -56,12 +56,10 @@ const StatsCounter = () => {
 
   useEffect(() => {
     const load = async () => {
-      const { data } = await supabase.rpc("get_completed_analyses");
-      if (!data) return;
-      const developers = new Set(data.map((r) => r.username)).size;
-      const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-      const thisWeek = data.filter((r) => r.completed_at && new Date(r.completed_at).getTime() >= weekAgo).length;
-      setStats({ total: data.length, developers, thisWeek });
+      const { data } = await supabase.rpc("get_analysis_stats");
+      const row = data?.[0];
+      if (!row) return;
+      setStats({ total: Number(row.total), developers: Number(row.developers), thisWeek: Number(row.this_week) });
     };
     load();
   }, []);

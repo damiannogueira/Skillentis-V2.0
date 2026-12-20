@@ -27,15 +27,9 @@ const TopDevelopersWidget = () => {
 
   useEffect(() => {
     const load = async () => {
-      const { data } = await supabase.rpc("get_completed_analyses");
+      const { data } = await supabase.rpc("get_leaderboard", { _period: "all", _limit: 5 });
       if (!data) { setLoading(false); return; }
-      const counts: Record<string, number> = {};
-      data.forEach((r) => { counts[r.username] = (counts[r.username] || 0) + 1; });
-      const sorted = Object.entries(counts)
-        .map(([username, count]) => ({ username, count }))
-        .sort((a, b) => b.count - a.count)
-        .slice(0, 5);
-      setEntries(sorted);
+      setEntries(data.map((r) => ({ username: r.username, count: Number(r.analysis_count) })));
       setLoading(false);
     };
     load();

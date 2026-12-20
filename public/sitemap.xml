@@ -16,13 +16,37 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://skillentisapp.com/compare</loc>
+    <loc>https://skillentisapp.com/terms</loc>
     <changefreq>monthly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://skillentisapp.com/privacy</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://skillentisapp.com/refunds</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://skillentisapp.com/profile/damiannogueira</loc>
+    <changefreq>weekly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://skillentisapp.com/profile/torvalds</loc>
-    <lastmod>2026-10-28</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://skillentisapp.com/profile/dignacionogueira</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://skillentisapp.com/profile/octocat</loc>
     <changefreq>weekly</changefreq>
     <priority>0.6</priority>
   </url>

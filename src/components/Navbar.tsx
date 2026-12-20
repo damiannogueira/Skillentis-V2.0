@@ -120,7 +120,7 @@ const Navbar = () => {
           <Link to="/leaderboard" className="text-sm text-muted-foreground hover:text-foreground transition-colors hidden sm:block">
             {t("nav.ranking")}
           </Link>
-          <Link to="/dashboard/torvalds" className="text-sm text-muted-foreground hover:text-foreground transition-colors hidden sm:block">
+          <Link to="/profile/torvalds" className="text-sm text-muted-foreground hover:text-foreground transition-colors hidden sm:block">
             {t("nav.demo")}
           </Link>
           <Link to="/pricing" className="text-sm text-muted-foreground hover:text-foreground transition-colors hidden sm:block">

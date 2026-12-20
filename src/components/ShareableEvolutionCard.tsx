@@ -1,4 +1,5 @@
 import { forwardRef } from "react";
+import { useTranslation } from "react-i18next";
 import type { EvolutionMetrics, TimelinePoint } from "@/lib/analysis-engine";
 
 interface ShareableCardProps {
@@ -20,12 +21,13 @@ interface ShareableCardProps {
  */
 const ShareableEvolutionCard = forwardRef<HTMLDivElement, ShareableCardProps>(
   ({ user, metrics, timeline, yearsActive, topLanguages }, ref) => {
+    const { t } = useTranslation();
     const signals = [
-      { label: "Consistency", value: metrics.consistency, color: "hsl(155, 70%, 45%)" },
-      { label: "Architecture", value: metrics.architecture, color: "hsl(185, 70%, 50%)" },
-      { label: "Project Scope", value: metrics.scope, color: "hsl(155, 50%, 60%)" },
-      { label: "Collaboration", value: metrics.collaboration, color: "hsl(185, 50%, 60%)" },
-      { label: "Practices", value: metrics.practices, color: "hsl(155, 40%, 50%)" },
+      { label: t("dashboard.metrics.consistency"), value: metrics.consistency, color: "hsl(155, 70%, 45%)" },
+      { label: t("dashboard.metrics.architecture"), value: metrics.architecture, color: "hsl(185, 70%, 50%)" },
+      { label: t("dashboard.metrics.scope"), value: metrics.scope, color: "hsl(155, 50%, 60%)" },
+      { label: t("dashboard.metrics.collaboration"), value: metrics.collaboration, color: "hsl(185, 50%, 60%)" },
+      { label: t("dashboard.metrics.practices"), value: metrics.practices, color: "hsl(155, 40%, 50%)" },
     ];
 
     // Build mini sparkline path from timeline (consistency signal)
@@ -48,7 +50,7 @@ const ShareableEvolutionCard = forwardRef<HTMLDivElement, ShareableCardProps>(
     return (
       <div
         ref={ref}
-        className="w-[400px] rounded-2xl border border-glow bg-card p-6 shadow-glow relative overflow-hidden"
+        className="w-full max-w-[400px] rounded-2xl border border-glow bg-card p-6 shadow-glow relative overflow-hidden"
         style={{ fontFamily: "'Space Grotesk', 'Inter', sans-serif" }}
       >
         {/* Ambient glow */}
@@ -82,7 +84,7 @@ const ShareableEvolutionCard = forwardRef<HTMLDivElement, ShareableCardProps>(
           {sparklinePath && (
             <div className="mb-5 p-3 rounded-lg bg-muted/30 border border-border/50">
               <p className="text-[9px] text-muted-foreground uppercase tracking-wider mb-2">
-                Evolution · {yearsActive} years
+                {t("dashboard.cardEvolution", { years: yearsActive })}
               </p>
               <svg viewBox="0 0 280 44" className="w-full h-10" preserveAspectRatio="none">
                 <defs>
@@ -144,7 +146,7 @@ const ShareableEvolutionCard = forwardRef<HTMLDivElement, ShareableCardProps>(
 
           {/* Footer */}
           <p className="text-[9px] text-muted-foreground text-center">
-            skillentis.app · Proof of growth, not just skill
+            {t("dashboard.cardTagline")}
           </p>
         </div>
       </div>

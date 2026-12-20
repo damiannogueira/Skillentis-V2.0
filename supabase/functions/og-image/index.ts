@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -6,52 +7,12 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
-const GITHUB_API = "https://api.github.com";
-
-async function fetchGitHubUser(username: string) {
-  const res = await fetch(`${GITHUB_API}/users/${username}`, {
-    headers: { Accept: "application/vnd.github.v3+json" },
-  });
-  if (!res.ok) return null;
-  return await res.json();
-}
-
-async function fetchGitHubRepos(username: string) {
-  const res = await fetch(
-    `${GITHUB_API}/users/${username}/repos?per_page=100&sort=pushed`,
-    { headers: { Accept: "application/vnd.github.v3+json" } }
-  );
-  if (!res.ok) return [];
-  const repos = await res.json();
-  return repos.filter((r: any) => !r.fork);
-}
-
-function computeMetrics(repos: any[]) {
-  const languages = new Set(repos.map((r: any) => r.language).filter(Boolean));
-  const totalStars = repos.reduce((s: number, r: any) => s + r.stargazers_count, 0);
-  const totalForks = repos.reduce((s: number, r: any) => s + r.forks_count, 0);
-
-  const clamp = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
-
-  const now = Date.now();
-  const recentRepos = repos.filter(
-    (r: any) => now - new Date(r.pushed_at).getTime() < 365 * 24 * 60 * 60 * 1000
-  ).length;
-  const consistency = clamp((recentRepos / Math.max(repos.length, 1)) * 60);
-  const architecture = clamp((Math.min(languages.size / 6, 1) * 30) + (Math.min(repos.filter((r: any) => r.size > 5000).length / 5, 1) * 25) + (Math.min(repos.length / 20, 1) * 25));
-  const scope = clamp((Math.min(totalStars / 50, 1) * 25) + (Math.min(repos.length / 25, 1) * 25) + (Math.min(repos.filter((r: any) => r.description?.length > 10).length / Math.max(repos.length, 1), 1) * 25));
-  const collaboration = clamp((Math.min(totalForks / 20, 1) * 50) + (Math.min(repos.reduce((s: number, r: any) => s + r.open_issues_count, 0) / 30, 1) * 50));
-  const practices = clamp((repos.filter((r: any) => r.has_issues).length / Math.max(repos.length, 1)) * 50 + (repos.filter((r: any) => r.size > 10000).length / 3) * 50);
-
-  const codexaIndex = clamp(consistency * 0.30 + architecture * 0.20 + scope * 0.20 + collaboration * 0.15 + practices * 0.15);
-
-  return { consistency, architecture, scope, collaboration, practices, codexaIndex };
-}
+const GITHUB_USERNAME_RE = /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/;
 
 function generateOGImage(user: any, metrics: any, yearsActive: number, repoCount: number) {
   // Generate an SVG-based OG image
-  const name = user.name || user.login;
-  const avatarUrl = user.avatar_url;
+  const name = String(user.name || user.login || "");
+  const avatarUrl = escapeXml(String(user.avatar_url || ""));
 
   return `
 <svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg">
@@ -93,7 +54,7 @@ function generateOGImage(user: any, metrics: any, yearsActive: number, repoCount
 
   <!-- Branding -->
   <text x="80" y="80" font-family="system-ui, sans-serif" font-size="28" font-weight="700" fill="#e2e8f0">Skill<tspan fill="#22c55e">entis</tspan></text>
-  <text x="80" y="570" font-family="system-ui, sans-serif" font-size="14" fill="#475569">Developer Evolution Profile · skillentis.app</text>
+  <text x="80" y="570" font-family="system-ui, sans-serif" font-size="14" fill="#475569">Developer Evolution Profile · skillentisapp.com</text>
 </svg>`;
 }
 
@@ -124,34 +85,49 @@ Deno.serve(async (req) => {
 
   try {
     const url = new URL(req.url);
-    const username = url.searchParams.get("username");
+    const username = url.searchParams.get("username")?.trim();
     const format = url.searchParams.get("format") || "html"; // html, svg, json
 
-    if (!username) {
-      return new Response(JSON.stringify({ error: "username parameter required" }), {
+    if (!username || !GITHUB_USERNAME_RE.test(username)) {
+      return new Response(JSON.stringify({ error: "Valid username parameter required" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const [user, repos] = await Promise.all([
-      fetchGitHubUser(username),
-      fetchGitHubRepos(username),
-    ]);
+    // Serve only pre-computed, non-private analysis results stored in the database
+    // (no live outbound GitHub API requests from this public endpoint).
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_ANON_KEY")!
+    );
+    const { data: stored, error: rpcError } = await supabase.rpc(
+      "get_public_profile_analysis",
+      { _github_username: username }
+    );
 
-    if (!user) {
-      return new Response(JSON.stringify({ error: "User not found" }), {
+    if (rpcError || !stored || typeof stored !== "object") {
+      return new Response(JSON.stringify({ error: "Profile not available" }), {
         status: 404,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const startYear = new Date(user.created_at).getFullYear();
-    const yearsActive = new Date().getFullYear() - startYear + 1;
-    const metrics = computeMetrics(repos);
+    const analysis = stored as Record<string, any>;
+    const user = analysis.user;
+    const metrics = analysis.metrics;
+    const yearsActive = Number(analysis.yearsActive ?? 0);
+    const repoCount = Number(analysis.totalRepos ?? 0);
+
+    if (!user || !metrics) {
+      return new Response(JSON.stringify({ error: "Profile not available" }), {
+        status: 404,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     if (format === "svg") {
-      const svg = generateOGImage(user, metrics, yearsActive, repos.length);
+      const svg = generateOGImage(user, metrics, yearsActive, repoCount);
       return new Response(svg, {
         headers: {
           ...corsHeaders,
@@ -162,7 +138,7 @@ Deno.serve(async (req) => {
     }
 
     if (format === "json") {
-      return new Response(JSON.stringify({ user: { login: user.login, name: user.name, avatar_url: user.avatar_url, bio: user.bio }, metrics, yearsActive, repoCount: repos.length }), {
+      return new Response(JSON.stringify({ user: { login: user.login, name: user.name, avatar_url: user.avatar_url, bio: user.bio }, metrics, yearsActive, repoCount }), {
         headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" },
       });
     }
@@ -170,8 +146,9 @@ Deno.serve(async (req) => {
     // Default: return full HTML page with OG tags (for crawlers)
     const name = user.name || user.login;
     const description = `${name}'s developer evolution: Codexa Index ${metrics.codexaIndex}. ${yearsActive} years of GitHub growth. Consistency ${metrics.consistency}, Architecture ${metrics.architecture}.`;
-    const profileUrl = `https://skillentis.app/profile/${username}`;
-    const ogImageUrl = `${url.origin}/functions/v1/og-image?username=${username}&format=svg`;
+    const encodedUser = encodeURIComponent(username);
+    const profileUrl = `https://skillentisapp.com/profile/${encodedUser}`;
+    const ogImageUrl = `${url.origin}/functions/v1/og-image?username=${encodedUser}&format=svg`;
 
     const html = `<!DOCTYPE html>
 <html lang="en">
@@ -209,8 +186,8 @@ Deno.serve(async (req) => {
       },
     });
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : "Unknown error";
-    return new Response(JSON.stringify({ error: msg }), {
+    console.error("og-image error:", error);
+    return new Response(JSON.stringify({ error: "Internal server error" }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

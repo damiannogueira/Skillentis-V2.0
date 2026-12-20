@@ -2,8 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import i18n from "@/i18n";
 import { getPaddleEnvironment } from "@/lib/paddle";
-import { fetchAllGitHubData } from "@/lib/github-api";
-import { analyzeGitHubData, type AnalysisResult } from "@/lib/analysis-engine";
+import type { AnalysisResult } from "@/lib/analysis-engine";
 import { requestNotificationPermission, showNotification } from "@/lib/notifications";
 import { cacheAnalysis, getCachedAnalysis } from "@/lib/offline-cache";
 import { useOnlineStatus } from "@/hooks/use-online-status";
@@ -17,31 +16,27 @@ interface JobState {
   message: string | null;
 }
 
-export function useGitHubAnalysis(username: string | undefined) {
+export function useGitHubAnalysis(username: string | undefined, options?: { compare?: boolean }) {
+  const compare = options?.compare === true;
   const [result, setResult] = useState<AnalysisResult | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(username));
   const [error, setError] = useState<string | null>(null);
   const [cachedAt, setCachedAt] = useState<number | undefined>();
+  const [attempt, setAttempt] = useState(0);
   const isOnline = useOnlineStatus();
-  const { track, untrack } = useAnalysisWatcher();
+  const { track } = useAnalysisWatcher();
   const [jobState, setJobState] = useState<JobState>({
     status: "queued",
     progress: 0,
     message: null,
   });
 
-  const runClientFallback = useCallback(async (user: string) => {
-    setJobState({ status: "running", progress: 30, message: "Fetching GitHub data..." });
-    const dataset = await fetchAllGitHubData(user);
-    setJobState({ status: "partial", progress: 70, message: "Computing evolution signals..." });
-    const analysis = analyzeGitHubData(dataset);
-    setJobState({ status: "complete", progress: 100, message: "Analysis complete" });
-    return analysis;
-  }, []);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
   useEffect(() => {
     if (!username) {
-      setError("No username provided");
+      setResult(null);
+      setError(null);
       setLoading(false);
       return;
     }
@@ -52,10 +47,10 @@ export function useGitHubAnalysis(username: string | undefined) {
       if (cached) {
         setResult(cached.result);
         setCachedAt(cached.cachedAt);
-        setJobState({ status: "complete", progress: 100, message: "Loaded from cache" });
+        setJobState({ status: "complete", progress: 100, message: i18n.t("dashboard.loadedFromCache") });
         setLoading(false);
       } else {
-        setError("Sin conexión y sin datos en caché para este usuario");
+        setError(i18n.t("dashboard.errorConnectionDesc"));
         setLoading(false);
       }
       return;
@@ -63,45 +58,46 @@ export function useGitHubAnalysis(username: string | undefined) {
 
     let cancelled = false;
     let pollInterval: ReturnType<typeof setInterval> | null = null;
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
     setLoading(true);
     setError(null);
     setCachedAt(undefined);
-    setJobState({ status: "queued", progress: 5, message: "Starting analysis..." });
+    setJobState({ status: "queued", progress: 5, message: i18n.t("dashboard.startingAnalysis") });
 
     // Request notification permission early
     requestNotificationPermission();
 
     const notifyComplete = (user: string) => {
       showNotification(
-        "✅ Análisis completado",
-        `El perfil de evolución de ${user} está listo.`,
+        i18n.t("dashboard.analysisComplete"),
+        i18n.t("notifications.analysisComplete", { username: user }),
         () => window.focus()
       );
     };
 
     const startPipeline = async () => {
       try {
-        // Try server pipeline first
+        // Always run analysis through the server pipeline so auth and quotas are enforced
         const { data, error: invokeError } = await supabase.functions.invoke(
           "analyze-pipeline",
-          { body: { username, environment: getPaddleEnvironment(), lang: i18n.language?.startsWith("en") ? "en" : "es" } }
+          { body: { username, environment: getPaddleEnvironment(), lang: i18n.language?.startsWith("en") ? "en" : "es", ...(compare ? { compare: true } : {}) } }
         );
 
         if (invokeError || !data?.jobId) {
-          // Fallback to client-side analysis
-          console.info("Pipeline unavailable, using client-side analysis");
-          const analysis = await runClientFallback(username);
           if (!cancelled) {
-            setResult(analysis);
-            cacheAnalysis(username, analysis);
+            const msg =
+              (typeof data?.error === "string" && data.error) ||
+              invokeError?.message ||
+              "Failed to start analysis";
+            setError(msg);
             setLoading(false);
-            notifyComplete(username);
           }
           return;
         }
 
         const jobId = data.jobId;
-        track(jobId, username);
+        const reused = data.reused === true;
+        if (!reused) track(jobId, username);
 
         // Poll job status
         const pollJob = async () => {
@@ -121,30 +117,16 @@ export function useGitHubAnalysis(username: string | undefined) {
 
           if (job.status === "complete" && job.result) {
             if (pollInterval) clearInterval(pollInterval);
+            if (timeoutId) clearTimeout(timeoutId);
             setResult(job.result as unknown as AnalysisResult);
             cacheAnalysis(username, job.result as unknown as AnalysisResult);
             setLoading(false);
-            notifyComplete(username);
+            if (!reused) notifyComplete(username);
           } else if (job.status === "error") {
             if (pollInterval) clearInterval(pollInterval);
-            // Fallback to client-side on server error
-            try {
-              const analysis = await runClientFallback(username);
-              if (!cancelled) {
-                // Server marked the job as 'error', but the client rescued the analysis.
-                // Untrack so the AnalysisWatcher doesn't fire a false "Analysis failed" toast.
-                untrack(jobId);
-                setResult(analysis);
-                cacheAnalysis(username, analysis);
-                setLoading(false);
-                notifyComplete(username);
-              }
-            } catch (fallbackErr) {
-              if (!cancelled) {
-                setError(job.error_message || "Analysis failed");
-                setLoading(false);
-              }
-            }
+            if (timeoutId) clearTimeout(timeoutId);
+            setError(job.error_message || "Analysis failed");
+            setLoading(false);
           }
         };
 
@@ -153,43 +135,18 @@ export function useGitHubAnalysis(username: string | undefined) {
         // Also poll immediately
         await pollJob();
 
-        // Timeout after 60s — fallback to client
-        setTimeout(async () => {
-          if (cancelled || !loading) return;
+        // Timeout after 90s
+        timeoutId = setTimeout(() => {
+          if (cancelled) return;
           if (pollInterval) clearInterval(pollInterval);
-          try {
-            const analysis = await runClientFallback(username);
-            if (!cancelled) {
-              // Pipeline timed out but client rescued — silence the watcher for this job.
-              untrack(jobId);
-              setResult(analysis);
-              cacheAnalysis(username, analysis);
-              setLoading(false);
-              notifyComplete(username);
-            }
-          } catch {
-            if (!cancelled) {
-              setError("Analysis timed out");
-              setLoading(false);
-            }
-          }
-        }, 60000);
+          setError("Analysis timed out");
+          setLoading(false);
+        }, 90000);
 
-      } catch {
-        // Full fallback to client-side
-        try {
-          const analysis = await runClientFallback(username);
-          if (!cancelled) {
-            setResult(analysis);
-            cacheAnalysis(username, analysis);
-            setLoading(false);
-            notifyComplete(username);
-          }
-        } catch (err) {
-          if (!cancelled) {
-            setError(err instanceof Error ? err.message : "Failed to analyze");
-            setLoading(false);
-          }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Failed to analyze");
+          setLoading(false);
         }
       }
     };
@@ -199,8 +156,9 @@ export function useGitHubAnalysis(username: string | undefined) {
     return () => {
       cancelled = true;
       if (pollInterval) clearInterval(pollInterval);
+      if (timeoutId) clearTimeout(timeoutId);
     };
-  }, [username, isOnline, runClientFallback]);
+  }, [username, isOnline, attempt, compare]);
 
-  return { result, loading, error, jobState, cachedAt };
+  return { result, loading, error, jobState, cachedAt, retry };
 }

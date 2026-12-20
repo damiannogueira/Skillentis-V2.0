@@ -1,5 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { verifyWebhook, EventName, type PaddleEnv } from '../_shared/paddle.ts';
+import { sendLoggedTemplateEmail } from '../_shared/send-logged-email.ts';
 
 let _supabase: ReturnType<typeof createClient> | null = null;
 function getSupabase() {
@@ -52,8 +53,9 @@ async function sendSubEmail(userId: string | null | undefined, templateName: str
   try {
     const { data: profile } = await getSupabase().from('profiles').select('email').eq('id', userId).maybeSingle();
     if (!profile?.email) return;
-    await getSupabase().functions.invoke('send-transactional-email', {
-      body: { templateName, recipientEmail: profile.email, idempotencyKey: key, templateData },
+    await sendLoggedTemplateEmail(getSupabase(), templateName, profile.email, {
+      templateData,
+      idempotencyKey: key,
     });
   } catch (e) {
     console.warn('subscription email failed', templateName, e instanceof Error ? e.message : e);

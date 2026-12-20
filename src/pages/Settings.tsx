@@ -81,7 +81,6 @@ const Settings = () => {
       toast.error(t("settings.errorToast"));
       return;
     }
-    await supabase.rpc("check_and_award_badges", { _user_id: user.id });
     await refreshProfile();
     await refreshBadges();
     toast.success(t("settings.savedToast"));
@@ -179,7 +178,7 @@ const Settings = () => {
                   <p className="text-sm font-medium mt-2">{t("settings.privacy.publicProfile")}</p>
                   <p className="text-xs text-muted-foreground mt-1 break-words">
                     {t("settings.privacy.publicProfileDesc", {
-                      url: githubUsername ? `skillentis.app/profile/${githubUsername}` : "skillentis.app/profile/...",
+                      url: githubUsername ? `skillentisapp.com/profile/${githubUsername}` : "skillentisapp.com/profile/...",
                     })}
                   </p>
                 </div>

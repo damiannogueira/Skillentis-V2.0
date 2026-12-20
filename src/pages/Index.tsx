@@ -33,6 +33,8 @@ const Index = () => {
         <meta property="og:type" content="website" />
         <meta property="og:site_name" content="Skillentis" />
         <meta property="og:locale" content={ogLocale} />
+        <meta name="twitter:title" content={t("seo.home.ogTitle")} />
+        <meta name="twitter:description" content={t("seo.home.ogDescription")} />
         <script type="application/ld+json">{JSON.stringify({
           "@context": "https://schema.org",
           "@graph": [

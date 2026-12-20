@@ -2,6 +2,7 @@ import { Crown, ExternalLink, Loader2, AlertTriangle, ArrowLeftRight, XCircle } 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { PaymentTestModeBanner } from "@/components/PaymentTestModeBanner";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,15 +28,14 @@ const planLabel = (productId: string | undefined) => {
   return "Free";
 };
 
-const PRICE_LABEL: Record<string, string> = {
-  pro_monthly: "Pro · $9/mes",
-  pro_yearly: "Pro · $90/año",
-  recruiter_monthly: "Pro Recruiter · $29/mes",
-  recruiter_yearly: "Pro Recruiter · $290/año",
-};
-
 export function SubscriptionSection() {
   const { t } = useTranslation();
+  const priceLabel: Record<string, string> = {
+    pro_monthly: `Pro · $9${t("subscription.perMonth")}`,
+    pro_yearly: `Pro · $90${t("subscription.perYear")}`,
+    recruiter_monthly: `Pro Recruiter · $29${t("subscription.perMonth")}`,
+    recruiter_yearly: `Pro Recruiter · $290${t("subscription.perYear")}`,
+  };
   const { subscription, isActive, isTrialing, isPastDue, loading, refresh } = useSubscription();
   const { refreshProfile } = useAuth();
   const [opening, setOpening] = useState(false);
@@ -67,10 +67,10 @@ export function SubscriptionSection() {
       const { data, error } = await supabase.functions.invoke("customer-portal", {
         body: { environment: getPaddleEnvironment() },
       });
-      if (error || !data?.overviewUrl) throw new Error(error?.message || "No portal URL");
+      if (error || !data?.overviewUrl) throw new Error(error?.message || t("subscription.portalError"));
       window.open(data.overviewUrl, "_blank", "noopener,noreferrer");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Error");
+      toast.error(e instanceof Error ? e.message : t("subscription.portalError"));
     } finally {
       setOpening(false);
     }
@@ -106,6 +106,7 @@ export function SubscriptionSection() {
         <Crown className="w-4 h-4 text-primary" />
         <h2 className="font-display font-semibold text-base">{t("subscription.title")}</h2>
       </div>
+      <PaymentTestModeBanner inline />
 
       {!isActive ? (
         <>
@@ -133,7 +134,7 @@ export function SubscriptionSection() {
               <span className="text-muted-foreground">{t("subscription.currentPlan")}: </span>
               <strong className="font-display">{planLabel(subscription?.product_id)}</strong>
               <span className="ml-2 text-xs px-2 py-0.5 rounded bg-primary/15 text-primary capitalize">
-                {subscription?.status}
+                {subscription?.status ? t(`subscription.statusLabels.${subscription.status}`, { defaultValue: subscription.status }) : ""}
               </span>
             </p>
             {subscription?.current_period_end && (
@@ -163,7 +164,7 @@ export function SubscriptionSection() {
                     onClick={() => changePlan(p)}
                   >
                     {changing === p && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
-                    {PRICE_LABEL[p]}
+                    {priceLabel[p]}
                   </Button>
                 ))}
               </div>

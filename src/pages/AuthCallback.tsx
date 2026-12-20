@@ -34,12 +34,9 @@ const AuthCallback = () => {
       }
       const u = data.user;
       if (u.email) {
-        await supabase.functions.invoke("send-transactional-email", {
+        await supabase.functions.invoke("send-welcome-email", {
           body: {
-            templateName: "welcome",
-            recipientEmail: u.email,
-            idempotencyKey: `welcome-${u.id}`,
-            templateData: { lang: (lang || i18n.language)?.startsWith("en") ? "en" : "es" },
+            lang: (lang || i18n.language)?.startsWith("en") ? "en" : "es",
           },
         }).catch(() => {});
       }
